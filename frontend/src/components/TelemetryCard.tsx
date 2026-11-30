@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Clock, Coins, Cpu, Hash } from 'lucide-react';
+import { Activity, Clock, Coins, Cpu, Hash, Shuffle } from 'lucide-react';
 import type { TelemetryMetrics } from '../types/review';
 
 interface TelemetryCardProps {
@@ -18,6 +18,8 @@ export const TelemetryCard: React.FC<TelemetryCardProps> = ({ telemetry }) => {
     ? `$${telemetry.estimated_cost_usd.toFixed(6)} USD`
     : null;
   const model = telemetry.model_used;
+  const models = telemetry.models_used ?? [];
+  const fallbackUsed = Boolean(telemetry.fallback_used);
 
   return (
     <div className="bg-surface border border-slate-800/80 rounded-xl p-3 shadow-md">
@@ -28,12 +30,24 @@ export const TelemetryCard: React.FC<TelemetryCardProps> = ({ telemetry }) => {
           </div>
           <h3 className="text-xs font-bold text-white tracking-tight uppercase">Execution Telemetry</h3>
         </div>
-        {model && (
-          <div className="flex items-center gap-1.5 text-xs font-mono text-pink-300 bg-pink-950/30 px-2 py-0.5 rounded border border-pink-900/40">
-            <Cpu className="w-3 h-3 text-pink-400" />
-            <span>{model.replace('gemini/', '')}</span>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {model && (
+            <div className="flex items-center gap-1.5 text-xs font-mono text-pink-300 bg-pink-950/30 px-2 py-0.5 rounded border border-pink-900/40">
+              <Cpu className="w-3 h-3 text-pink-400" />
+              <span>{(models.length > 1 ? models : [model]).map(m => m.replace('gemini/', '')).join(' + ')}</span>
+            </div>
+          )}
+          {fallbackUsed && (
+            <div
+              role="status"
+              title="The primary model was overloaded or unreachable, so the configured LLM_FALLBACK_MODEL answered."
+              className="flex items-center gap-1.5 text-xs font-semibold text-amber-200 bg-amber-500/15 px-2 py-0.5 rounded border border-amber-500/40"
+            >
+              <Shuffle className="w-3 h-3" />
+              <span>Fallback model used</span>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 mt-2">

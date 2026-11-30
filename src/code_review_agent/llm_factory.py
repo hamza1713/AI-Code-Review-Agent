@@ -1,4 +1,10 @@
-"""Consent-checked, bounded HTTP transports. No implicit model substitutions."""
+"""Consent-checked, bounded HTTP transports.
+
+No implicit model substitutions: the only substitution is an explicitly
+configured, separately approved, same-provider ``LLM_FALLBACK_MODEL``, used when
+the primary is overloaded or unreachable. It is part of the reviewer profile and
+every response records which model produced it.
+"""
 
 import json
 import os
@@ -13,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from code_review_agent.config import (
     get_anthropic_api_key,
+    get_fallback_model_name,
     get_gemini_api_key,
     get_groq_api_key,
     get_max_tokens,
@@ -49,6 +56,14 @@ class LLMResponse(BaseModel):
 
 class ProviderOutputError(ValueError):
     """Output was refused, truncated, empty, or malformed."""
+
+
+class ProviderUnavailableError(RuntimeError):
+    """The provider is overloaded or erroring (HTTP 429 or 5xx) after the retry."""
+
+    def __init__(self, status_code: int):
+        super().__init__(f"Model provider returned HTTP {status_code}")
+        self.status_code = status_code
 
 
 class LLMProvider(Protocol):
@@ -209,6 +224,8 @@ class ProviderLLM:
                             raise TimeoutError("Retry exceeds request deadline")
                         time.sleep(delay)
                         continue
+                    if response.status_code == 429 or 500 <= response.status_code < 600:
+                        raise ProviderUnavailableError(response.status_code)
                     if response.status_code != 200:
                         raise RuntimeError(
                             f"Model provider returned HTTP {response.status_code}"
@@ -404,6 +421,42 @@ class ProviderLLM:
         )
 
 
+def _fallback_worthy(error: BaseException) -> bool:
+    """Overload or connection failure. Never bad output, policy refusals or timeouts."""
+    if isinstance(error, ProviderUnavailableError):
+        return True
+    return isinstance(error, httpx.TransportError) and not isinstance(
+        error, httpx.TimeoutException
+    )
+
+
+class FallbackProviderLLM(ProviderLLM):
+    """Primary model with one explicitly configured same-provider fallback."""
+
+    def __init__(self, primary: ProviderLLM, fallback: ProviderLLM):
+        # Present as the primary so existing callers and isinstance checks hold.
+        self.__dict__.update(primary.__dict__)
+        self.primary, self.fallback = primary, fallback
+
+    def call_response(
+        self, messages: Any, timeout_seconds: float | None = None
+    ) -> LLMResponse:
+        try:
+            return self.primary.call_response(messages, timeout_seconds)
+        except Exception as error:
+            if not _fallback_worthy(error):
+                raise
+            import logging
+
+            logging.getLogger("code_review_agent").warning(
+                "Primary model %s unavailable (%s); using configured fallback %s",
+                self.primary.model,
+                error,
+                self.fallback.model,
+            )
+            return self.fallback.call_response(messages, timeout_seconds)
+
+
 class LLMFactory:
     @classmethod
     def resolve_provider(cls, model_name: str) -> str:
@@ -447,11 +500,32 @@ class LLMFactory:
             )
         if set(kwargs) - {"timeout", "base_url"}:
             raise ValueError("Unsupported model settings")
-        return ProviderLLM(
-            model,
-            cls.get_api_key_for_model(model),
-            max_tokens or get_max_tokens(),
-            temperature,
-            kwargs.get("timeout", float(os.getenv("LLM_REQUEST_TIMEOUT", "60"))),
-            kwargs.get("base_url"),
+
+        def build(name: str) -> ProviderLLM:
+            return ProviderLLM(
+                name,
+                cls.get_api_key_for_model(name),
+                max_tokens or get_max_tokens(),
+                temperature,
+                kwargs.get("timeout", float(os.getenv("LLM_REQUEST_TIMEOUT", "60"))),
+                kwargs.get("base_url"),
+            )
+
+        primary = build(model)
+        # An explicitly named model (e.g. the adversarial verifier) never falls back.
+        fallback = None if model_name else get_fallback_model_name()
+        if not fallback or fallback == model:
+            return primary
+        validate_fallback_model(model, fallback)
+        require_model_approval(fallback)
+        return FallbackProviderLLM(primary, build(fallback))
+
+
+def validate_fallback_model(primary: str, fallback: str) -> None:
+    """The fallback must use the same provider, so code goes nowhere new."""
+    if LLMFactory.resolve_provider(primary) != LLMFactory.resolve_provider(fallback):
+        raise PermissionError(
+            "LLM_FALLBACK_MODEL must use the same provider as LLM_MODEL "
+            f"({LLMFactory.resolve_provider(primary)}); a different provider would "
+            "send code to a destination the data policy has not covered."
         )

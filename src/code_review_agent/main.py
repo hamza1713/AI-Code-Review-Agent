@@ -178,6 +178,7 @@ class PRCodeReviewFlow:
             )
             curr_prompt = self.state.tokens_used.get("prompt_tokens", 0) + prompt_toks
             curr_comp = self.state.tokens_used.get("completion_tokens", 0) + comp_toks
+            answered_by = [result.model] if isinstance(result, LLMResponse) else []
             self.state.tokens_used = {
                 "prompt_tokens": curr_prompt,
                 "completion_tokens": curr_comp,
@@ -186,6 +187,9 @@ class PRCodeReviewFlow:
                 if not self.state.tokens_used.get("total_tokens")
                 or self.state.tokens_used.get("source") == source
                 else "MIXED",
+                "models": sorted(
+                    set(self.state.tokens_used.get("models", [])) | set(answered_by)
+                ),
             }
             return res_str
         except concurrent.futures.TimeoutError as te:
@@ -875,6 +879,10 @@ class PRCodeReviewFlow:
                     if not self.state.tokens_used.get("total_tokens")
                     or self.state.tokens_used.get("source") == "PROVIDER_REPORTED"
                     else "MIXED",
+                    "models": sorted(
+                        set(self.state.tokens_used.get("models", []))
+                        | set(crew_tokens.get("models", []))
+                    ),
                 }
 
             logger.info(
@@ -1353,6 +1361,8 @@ class PRCodeReviewFlow:
                 inline_comments_count=len(self.state.inline_comments),
                 final_verdict=self.state.final_answer[:50],
             )
+            if self.state.telemetry.fallback_used:
+                self.state.analyzer_status["model_fallback"] = "USED"
             TelemetryTracker.save_metrics_to_file(self.state.telemetry)
 
         # 2. Export SARIF report if requested

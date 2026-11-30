@@ -7,7 +7,12 @@ import platform
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from code_review_agent.config import get_max_tokens, get_model_name, get_ollama_base_url
+from code_review_agent.config import (
+    get_fallback_model_name,
+    get_max_tokens,
+    get_model_name,
+    get_ollama_base_url,
+)
 from code_review_agent.review_contracts import ReviewerProfile
 
 
@@ -55,6 +60,8 @@ def build_profile(
             "expected_provider_model": os.getenv("REVIEW_PROVIDER_MODEL_ID")
             or get_model_name().split("/", 1)[-1],
             "ollama_model_digest": os.getenv("REVIEW_OLLAMA_MODEL_DIGEST"),
+            # Output-affecting: a review may be answered by this model instead.
+            "fallback_model": get_fallback_model_name() or "",
             "source_tree_sha256": source_hash.hexdigest(),
             "rules_sha256": rules_hash,
             "team_memory_sha256": hashlib.sha256(team_memory.encode()).hexdigest(),

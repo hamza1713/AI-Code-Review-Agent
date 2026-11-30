@@ -619,6 +619,10 @@ class TelemetryMetrics(BaseModel):
     cost_source: str = "UNAVAILABLE"
     pricing_as_of: str | None = None
     model_used: str = "gemini/gemini-3.1-flash-lite-preview"
+    # Every model that answered this review; more than the primary means the
+    # configured LLM_FALLBACK_MODEL stepped in.
+    models_used: list[str] = Field(default_factory=list)
+    fallback_used: bool = False
     sast_findings_count: int = 0
     rule_violations_count: int = 0
     inline_comments_count: int = 0

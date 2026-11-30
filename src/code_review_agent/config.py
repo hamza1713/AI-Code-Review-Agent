@@ -125,6 +125,16 @@ def get_model_name() -> str:
     return os.getenv("LLM_MODEL", "gemini/gemini-3.6-flash").strip()
 
 
+def get_fallback_model_name() -> str | None:
+    """Optional same-provider model used only when the primary is overloaded.
+
+    Unset (the default) means no fallback: an overloaded primary fails the model
+    stage and the review falls back to deterministic evidence, as before.
+    """
+    value = os.getenv("LLM_FALLBACK_MODEL", "").strip()
+    return value or None
+
+
 def get_max_tokens() -> int:
     """Retrieve max_tokens setting for LLM calls (default: 4096)."""
     return int(os.getenv("MAX_TOKENS", "4096"))

@@ -450,6 +450,7 @@ All settings come from environment variables (see [`.env.example`](.env.example)
 | `GEMINI_API_KEY` | — | Gemini key (default provider) |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GROQ_API_KEY` / `OLLAMA_BASE_URL` | — | Alternative providers |
 | `LLM_MODEL` | `gemini/gemini-3.1-flash-lite-preview` | LiteLLM-style model id |
+| `LLM_FALLBACK_MODEL` | — (off) | Same-provider model used only when `LLM_MODEL` returns 429/5xx after one retry or is unreachable. Never on bad output, policy refusals or timeouts. Part of the reviewer profile; telemetry shows `fallback_used` and the UI shows a "Fallback model used" badge. Must be approved in `REVIEW_DATA_POLICY` in production |
 | `MAX_TOKENS` | `4096` | Max tokens per LLM response |
 | `LLM_REQUEST_TIMEOUT` | `60` (compose) | Per-request LLM timeout (seconds) |
 | `GITHUB_TOKEN` | — | Fetch PRs and post advisory comments |
