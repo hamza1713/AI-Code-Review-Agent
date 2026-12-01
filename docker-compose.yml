@@ -44,6 +44,7 @@ services:
       BOT_GITHUB_LOGIN: ${BOT_GITHUB_LOGIN:?Set the GitHub identity owning review comments}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?Set a webhook signing secret}
       LLM_MODEL: ${LLM_MODEL:?Set the approved model identifier}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-}
       LLM_REQUEST_TIMEOUT: "60"
       REVIEW_PROVIDER_MODEL_ID: ${REVIEW_PROVIDER_MODEL_ID:-}
       REVIEW_OLLAMA_MODEL_DIGEST: ${REVIEW_OLLAMA_MODEL_DIGEST:-}

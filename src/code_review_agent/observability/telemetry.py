@@ -96,8 +96,17 @@ class TelemetryTracker:
         )
         total_tokens = prompt_tokens + completion_tokens
 
+        models_used = sorted(
+            {m for m in token_usage.get("models", []) if isinstance(m, str) and m}
+        )
+        fallback_used = any(m != self.model_name for m in models_used)
+        # One answering model: report and price that one. Several: report the
+        # primary and leave cost unestimated rather than price one model's tokens
+        # at another's rate.
+        model_used = models_used[0] if len(models_used) == 1 else self.model_name
+
         # Calculate estimated cost
-        rates = configured_price(self.model_name)
+        rates = configured_price(model_used) if len(models_used) <= 1 else None
         source = token_usage.get("source", "UNAVAILABLE")
         cost = None
         if rates and source != "UNAVAILABLE":
@@ -115,7 +124,9 @@ class TelemetryTracker:
             token_usage_source=source,
             cost_source="ESTIMATED" if cost is not None else "UNAVAILABLE",
             pricing_as_of=rates["as_of"] if rates else None,
-            model_used=self.model_name,
+            model_used=model_used,
+            models_used=models_used,
+            fallback_used=fallback_used,
             sast_findings_count=sast_count,
             rule_violations_count=rules_count,
             inline_comments_count=inline_comments_count,

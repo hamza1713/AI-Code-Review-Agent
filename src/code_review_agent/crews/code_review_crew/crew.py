@@ -51,12 +51,14 @@ class ReviewResult:
     @property
     def token_usage(self) -> dict:
         reported = [r.usage for r in self.responses if r.usage is not None]
+        models = sorted({r.model for r in self.responses if r.model})
         if not reported:
-            return {}
-        result = {
+            return {"models": models} if models else {}
+        result: dict = {
             k: sum(getattr(u, k) for u in reported)
             for k in ("prompt_tokens", "completion_tokens", "total_tokens")
         }
+        result["models"] = models
         result["source"] = (
             "PROVIDER_REPORTED" if len(reported) == len(self.responses) else "MIXED"
         )

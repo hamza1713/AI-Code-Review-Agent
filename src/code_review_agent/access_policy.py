@@ -14,6 +14,13 @@ def development_access() -> bool:
 def validate_configuration() -> None:
     if not development_access() and len(os.getenv("REVIEW_API_TOKEN", "")) < 32:
         raise RuntimeError("REVIEW_API_TOKEN must contain at least 32 characters.")
+    from code_review_agent.config import get_fallback_model_name, get_model_name
+
+    fallback = get_fallback_model_name()
+    if fallback:
+        from code_review_agent.llm_factory import validate_fallback_model
+
+        validate_fallback_model(get_model_name(), fallback)
 
 
 def validate_target(platform: str, host: str, repository: str) -> None:

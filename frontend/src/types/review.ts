@@ -110,6 +110,8 @@ export interface TelemetryMetrics {
   cost_source?: string;
   pricing_as_of?: string | null;
   model_used: string;
+  models_used?: string[];
+  fallback_used?: boolean;
   sast_findings_count: number;
   rule_violations_count: number;
   inline_comments_count: number;
