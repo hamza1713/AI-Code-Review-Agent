@@ -28,6 +28,30 @@ Reviewer model, prompts, scanners, policy or memory changes require new matching
 
 Local logs from an uncommitted workspace are diagnostic evidence. They cannot replace hosted Python 3.10–3.13 results for an immutable source commit.
 
+## Cutting a release
+
+Push a tag such as `v3.1.0` (a tag containing `-`, for example `v3.1.0-rc1`, becomes a pre-release). `.github/workflows/release.yml` then:
+
+1. Runs every CI gate by reusing `ci.yml`. A release cannot skip a gate.
+2. Pushes the **exact image that passed the smoke test**, loaded by its content ID, to `ghcr.io/<owner>/ai-code-review-agent:<tag>`. It does not rebuild the image.
+3. Saves the raw registry manifest as `registry-manifest.json` and assembles `release-record.json` with `registry_manifest_digest`. Assembly fails unless that manifest's config digest equals the smoke-tested `image_digest`.
+4. Signs the digest with cosign keyless (GitHub OIDC), and attaches an SPDX SBOM attestation and GitHub build provenance.
+5. Creates a GitHub Release with the record, the evidence bundle and the SBOM.
+
+The record is still `AWAITING_OPERATOR_APPROVAL`. Nothing is deployed. Before you deploy, verify the signature and the bundle, record your approval as described above, and set `REVIEW_IMAGE=ghcr.io/<owner>/ai-code-review-agent@<digest>` and `REVIEW_IMAGE_DIGEST`:
+
+```sh
+cosign verify ghcr.io/<owner>/ai-code-review-agent@sha256:<digest> \
+  --certificate-identity-regexp '^https://github.com/<owner>/AI-Code-Review-Agent/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+gh attestation verify oci://ghcr.io/<owner>/ai-code-review-agent@sha256:<digest> --repo <owner>/AI-Code-Review-Agent
+tar -xzf release-evidence.tar.gz
+python scripts/release_record.py --evidence evidence --record release-record.json \
+  --manifest evidence/registry-manifest.json --manifest-digest sha256:<digest>
+```
+
+The first push creates a private GHCR package. Change its visibility or grant pull access in the package settings.
+
 ## Secret scan fixture handling
 
 `.gitleaks.toml` inherits the default rules and allows only three exact synthetic constants in three named scanner/API tests. It does not allow arbitrary keys in tests or exclude test directories. The local scan covers the current Git-listed source files, excluding ignored runtime data; CI also scans committed history.

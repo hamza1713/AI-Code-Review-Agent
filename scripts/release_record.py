@@ -16,7 +16,14 @@ from code_review_agent.release import (
 from code_review_agent.review_contracts import ReviewerProfile
 
 
-def assemble(directory: Path, commit: str, profile_path: Path | None = None) -> dict:
+def assemble(
+    directory: Path,
+    commit: str,
+    profile_path: Path | None = None,
+    manifest_digest: str | None = None,
+) -> dict:
+    """Build an unapproved record; with ``manifest_digest`` it also binds the pushed
+    registry manifest, which must be retained as ``registry-manifest.json``."""
     check_evidence(directory, commit)
     smoke = json.loads(evidence_file(directory, "image-smoke.json").read_text(encoding="utf-8"))
     recovery = json.loads(evidence_file(directory, "recovery.json").read_text(encoding="utf-8"))
@@ -49,6 +56,8 @@ def assemble(directory: Path, commit: str, profile_path: Path | None = None) -> 
         "approval_reference": None,
         "status": "AWAITING_OPERATOR_APPROVAL",
     }
+    if manifest_digest:
+        record["registry_manifest_digest"] = manifest_digest
     verify_bundle(record, directory)
     return record
 
@@ -85,7 +94,12 @@ def main():
         if args.output.resolve().is_relative_to(args.evidence.resolve()):
             parser.error("release record must be outside its evidence directory")
         args.output.write_text(
-            json.dumps(assemble(args.evidence, args.commit, args.profile), indent=2)
+            json.dumps(
+                assemble(
+                    args.evidence, args.commit, args.profile, args.manifest_digest
+                ),
+                indent=2,
+            )
             + "\n",
             encoding="utf-8",
         )
