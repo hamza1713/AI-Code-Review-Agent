@@ -19,7 +19,7 @@ inputs:
   llm_model:
     description: 'Gemini LLM model identifier'
     required: false
-    default: 'gemini/gemini-3.1-flash-lite-preview'
+    default: 'gemini/gemini-3.8-flash'
   sarif_output:
     description: 'File path to save the SARIF report'
     required: false

@@ -618,7 +618,7 @@ class TelemetryMetrics(BaseModel):
     token_usage_source: str = "UNAVAILABLE"
     cost_source: str = "UNAVAILABLE"
     pricing_as_of: str | None = None
-    model_used: str = "gemini/gemini-3.1-flash-lite-preview"
+    model_used: str = "gemini/gemini-3.8-flash"
     # Every model that answered this review; more than the primary means the
     # configured LLM_FALLBACK_MODEL stepped in.
     models_used: list[str] = Field(default_factory=list)
