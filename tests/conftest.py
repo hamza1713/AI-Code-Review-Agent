@@ -51,6 +51,10 @@ def _reset_all_caches():
     # reset so a test that mocks shutil.which isn't poisoned by an earlier test's result.
     BanditRunner._availability_cache = None
     RuffRunner._availability_cache = None
+    # Primary-model cooldowns set by FallbackProviderLLM are process-wide.
+    from code_review_agent.llm_factory import _PRIMARY_COOLDOWN_UNTIL
+
+    _PRIMARY_COOLDOWN_UNTIL.clear()
 
 
 @pytest.fixture(autouse=True)

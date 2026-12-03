@@ -27,10 +27,27 @@ _KEYWORD_CWE_MAP = [
     (re.compile(r"password\s*hash|md5.*password|insecure\s*hash", re.I), "CWE-916"),
     (re.compile(r"deserializ|pickle", re.I), "CWE-502"),
     (re.compile(r"command\s*injection|shell\s*=\s*true", re.I), "CWE-78"),
-    (re.compile(r"path\s*traversal", re.I), "CWE-22"),
+    (
+        re.compile(
+            r"path\s*traversal|directory\s*traversal|['\"]\.\.['\"]|\.\./"
+            r"|escap\w*\s+(?:the\s+)?(?:\w+\s+)?director|arbitrary\s+file\s+(?:write|read|overwrite)",
+            re.I,
+        ),
+        "CWE-22",
+    ),
+    (re.compile(r"\bxss\b|cross[-\s]*site\s*scripting|html[.\s]*escape|unescaped", re.I), "CWE-79"),
+    (re.compile(r"\bssrf\b|server[-\s]*side\s*request\s*forgery", re.I), "CWE-918"),
+    (re.compile(r"hard[-\s]*coded\s*(?:password|secret|credential|token|key)", re.I), "CWE-798"),
+    (re.compile(r"open\s*redirect", re.I), "CWE-601"),
+    (re.compile(r"\bxxe\b|external\s*entit", re.I), "CWE-611"),
+    (re.compile(r"concatenat\w*.{0,40}\b(?:sql|query)\b|\b(?:sql|query)\b.{0,40}concatenat", re.I), "CWE-89"),
     (re.compile(r"divide-by-zero|zerodivision", re.I), "CWE-369"),
     (re.compile(r"swallow.*exception|silent.*exception", re.I), "CWE-703"),
 ]
+
+
+# Recursion depth, divide-by-zero and swallowed exceptions: correctness, not security.
+_RELIABILITY_CWES = {"CWE-674", "CWE-369", "CWE-703"}
 
 
 def extract_crew_severity(text: str, default: str = "MEDIUM") -> str:
@@ -94,6 +111,17 @@ def parse_crew_advisory_findings(
     ) -> tuple[int, str]:
         if explicit_line and (target_file, explicit_line) in changed_lines:
             return explicit_line, changed_lines[(target_file, explicit_line)].strip()
+        if explicit_line:
+            from code_review_agent.review_sanitizer import anchor_line
+
+            # Models are often off by a line or two; snap to the nearest changed line.
+            snapped = anchor_line(
+                target_file,
+                explicit_line,
+                {f: [ln for ln, _ in lines] for f, lines in changed_by_file.items()},
+            )
+            if snapped is not None:
+                return snapped, changed_lines[(target_file, snapped)].strip()
         file_lines = changed_by_file.get(target_file) or []
         if explicit_line is None and file_lines:
             combined = " ".join(t for t in texts if t)
@@ -177,10 +205,9 @@ def parse_crew_advisory_findings(
             SastFinding(
                 rule_id="CREW-ADVISORY-001",
                 cwe=cwe,
-                category="SECURITY"
-                if cwe
-                in ("CWE-89", "CWE-78", "CWE-362", "CWE-916", "CWE-208", "CWE-502")
-                else "QUALITY",
+                # Any mapped weakness except pure reliability ones is a security
+                # finding (path traversal and XSS used to be labelled QUALITY).
+                category="SECURITY" if cwe and cwe not in _RELIABILITY_CWES else "QUALITY",
                 name=desc[:80].strip(),
                 description=expl or desc,
                 severity=sev,
@@ -206,8 +233,8 @@ def parse_crew_advisory_findings(
             continue
 
         sev = extract_crew_severity(reason, default="HIGH")
-        b_line, b_snippet = _hydrate_evidence(file_hint, None, reason)
-        key = (file_hint, b_line, reason[:50].lower())
+        b_file, b_line, b_snippet = _anchor_reason(reason, changed_by_file, file_hint)
+        key = (b_file, b_line, reason[:50].lower())
         if key in seen_keys:
             continue
         seen_keys.add(key)
@@ -218,16 +245,54 @@ def parse_crew_advisory_findings(
             SastFinding(
                 rule_id="CREW-BLOCKING-001",
                 cwe=cwe,
-                category="SECURITY" if cwe else "QUALITY",
+                category="SECURITY" if cwe and cwe not in _RELIABILITY_CWES else "QUALITY",
                 name=reason[:80].strip(),
                 description=reason,
                 severity=sev,
-                file_path=file_hint,
+                file_path=b_file,
                 line_number=b_line,
                 snippet=b_snippet,
                 fix_recommendation="Remediate blocking issue identified by multi-agent review crew.",
                 analyzer_source="llm-crew",
+                evidence_provenance={} if b_snippet else {"anchor": "UNANCHORED"},
             )
         )
 
     return findings
+
+
+_PATH_RE = re.compile(r"[\w./-]+\.\w+")
+_TOKEN_RE = re.compile(r"\b[A-Za-z_]\w{2,}\b")
+# A summary sentence must share at least this many code tokens with a line to claim it.
+MIN_ANCHOR_TOKENS = 2
+
+
+def _anchor_reason(
+    reason: str,
+    changed_by_file: dict[str, list[tuple[int, str]]],
+    file_hint: str,
+) -> tuple[str, int, str]:
+    """Place a free-text blocking reason on the changed line it is about.
+
+    Search every changed file (preferring files the text names) for the line
+    sharing the most code tokens with the reason. If nothing matches well
+    enough, return it unanchored (empty snippet) so policy withholds it instead
+    of pinning it to the first file in the diff.
+    """
+    named = {
+        f
+        for f in changed_by_file
+        for mention in _PATH_RE.findall(reason)
+        if f.endswith(mention.lstrip("/")) or mention.lstrip("/").endswith(f)
+    }
+    candidates = named or set(changed_by_file)
+    tokens = set(_TOKEN_RE.findall(reason))
+    best: tuple[int, str, int, str] | None = None
+    for path in sorted(candidates):
+        for line, code in changed_by_file.get(path) or []:
+            score = sum(1 for t in tokens if t in code)
+            if score >= MIN_ANCHOR_TOKENS and (best is None or score > best[0]):
+                best = (score, path, line, code.strip())
+    if best:
+        return best[1], best[2], best[3]
+    return file_hint, 1, ""

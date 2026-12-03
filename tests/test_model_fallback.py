@@ -187,3 +187,58 @@ def test_telemetry_records_answering_models():
     assert metrics.fallback_used is True and metrics.model_used == PRIMARY
     # Tokens from two models are not priced at one model's rate.
     assert metrics.estimated_cost_usd is None
+
+
+def test_failed_primary_is_skipped_during_cooldown(monkeypatch):
+    """Real-PR finding: a quota-exhausted primary burned its retries on every call."""
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", FALLBACK)
+    monkeypatch.setattr("code_review_agent.llm_factory.time.sleep", lambda _: None)
+    clock = [1000.0]
+    monkeypatch.setattr("code_review_agent.llm_factory.time.monotonic", lambda: clock[0])
+    calls = []
+
+    def respond(request):
+        calls.append(model_of(request))
+        if model_of(request) == "gemini-3.8-flash":
+            return httpx.Response(429, json={})
+        return httpx.Response(200, json=OK)
+
+    install(monkeypatch, respond)
+    llm = LLMFactory.create_llm()
+    assert llm.call_response("one").model == FALLBACK
+    assert calls.count("gemini-3.8-flash") == 3  # first call: primary plus 2 retries
+    calls.clear()
+    clock[0] += 60
+    assert llm.call_response("two").model == FALLBACK
+    assert calls == ["gemini-3.5-flash"]  # primary skipped while cooling down
+    calls.clear()
+    clock[0] += 61  # cooldown (120 s) has passed: the primary is tried again
+    llm.call_response("three")
+    assert calls[0] == "gemini-3.8-flash"
+
+
+def test_recovered_primary_clears_cooldown(monkeypatch):
+    from code_review_agent.llm_factory import _PRIMARY_COOLDOWN_UNTIL
+
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", FALLBACK)
+    _PRIMARY_COOLDOWN_UNTIL[PRIMARY] = 0.0  # expired entry
+    install(monkeypatch, lambda request: httpx.Response(200, json=OK))
+    assert LLMFactory.create_llm().call_response("ok").model == PRIMARY
+    assert PRIMARY not in _PRIMARY_COOLDOWN_UNTIL
+
+
+def test_cooldown_can_be_disabled(monkeypatch):
+    from code_review_agent.llm_factory import _PRIMARY_COOLDOWN_UNTIL
+
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", FALLBACK)
+    monkeypatch.setenv("LLM_FALLBACK_COOLDOWN_SECONDS", "0")
+    monkeypatch.setenv("LLM_MAX_RETRIES", "0")
+
+    def respond(request):
+        if model_of(request) == "gemini-3.8-flash":
+            return httpx.Response(503, json={})
+        return httpx.Response(200, json=OK)
+
+    install(monkeypatch, respond)
+    LLMFactory.create_llm().call_response("x")
+    assert PRIMARY not in _PRIMARY_COOLDOWN_UNTIL

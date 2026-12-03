@@ -443,8 +443,26 @@ def _fallback_worthy(error: BaseException) -> bool:
     )
 
 
+# Primary model -> monotonic time until which calls go straight to the fallback.
+_PRIMARY_COOLDOWN_UNTIL: dict[str, float] = {}
+
+
+def _fallback_cooldown_seconds() -> float:
+    """How long to skip a primary after it failed (LLM_FALLBACK_COOLDOWN_SECONDS, default 120)."""
+    try:
+        return max(0.0, min(3600.0, float(os.getenv("LLM_FALLBACK_COOLDOWN_SECONDS", "120"))))
+    except ValueError:
+        return 120.0
+
+
 class FallbackProviderLLM(ProviderLLM):
-    """Primary model with one explicitly configured same-provider fallback."""
+    """Primary model with one explicitly configured same-provider fallback.
+
+    After the primary fails with an overload or connection error, calls skip it
+    for a short cooldown. A quota-exhausted primary otherwise burns its full
+    retry budget on every call; on real PRs that left the fallback too little
+    time and reviews hit their deadline.
+    """
 
     def __init__(self, primary: ProviderLLM, fallback: ProviderLLM):
         # Present as the primary so existing callers and isinstance checks hold.
@@ -454,18 +472,28 @@ class FallbackProviderLLM(ProviderLLM):
     def call_response(
         self, messages: Any, timeout_seconds: float | None = None
     ) -> LLMResponse:
+        import logging
+
+        log = logging.getLogger("code_review_agent")
+        if time.monotonic() < _PRIMARY_COOLDOWN_UNTIL.get(self.primary.model, 0.0):
+            return self.fallback.call_response(messages, timeout_seconds)
         try:
-            return self.primary.call_response(messages, timeout_seconds)
+            response = self.primary.call_response(messages, timeout_seconds)
+            _PRIMARY_COOLDOWN_UNTIL.pop(self.primary.model, None)
+            return response
         except Exception as error:
             if not _fallback_worthy(error):
                 raise
-            import logging
-
-            logging.getLogger("code_review_agent").warning(
-                "Primary model %s unavailable (%s); using configured fallback %s",
+            cooldown = _fallback_cooldown_seconds()
+            if cooldown:
+                _PRIMARY_COOLDOWN_UNTIL[self.primary.model] = time.monotonic() + cooldown
+            log.warning(
+                "Primary model %s unavailable (%s); using configured fallback %s "
+                "and skipping the primary for %.0f s",
                 self.primary.model,
                 error,
                 self.fallback.model,
+                cooldown,
             )
             return self.fallback.call_response(messages, timeout_seconds)
 

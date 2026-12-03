@@ -841,6 +841,17 @@ class PRCodeReviewFlow:
             findings_model = SummarizedFindingsJSON.model_validate(
                 json.loads(RobustLLMOutputParser.extract_json_block(raw) or raw)
             )
+            # Repair or drop individual malformed items so one bad suggestion or
+            # off-by-n line cannot fail the invariants for the whole review.
+            from code_review_agent.review_sanitizer import sanitize_summary
+
+            findings_model, sanitized = sanitize_summary(
+                findings_model, self.state.pr_content
+            )
+            if sanitized.changed:
+                self.state.analyzer_status["crew_output_sanitizer"] = "REPAIRED"
+                for note in sanitized.notes:
+                    logger.info(f"Crew output sanitizer: {note}")
             is_success = True
 
             if not is_success:
