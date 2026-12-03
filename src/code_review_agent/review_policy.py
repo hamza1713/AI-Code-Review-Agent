@@ -72,6 +72,57 @@ def is_llm_nitpick(finding) -> bool:
     return bool(_NIT_FRAMING.search(text)) or not _SOFT_FAILURE.search(text)
 
 
+# Statuses that only describe the model layer (LLM calls, their inputs and
+# outputs). Their failure leaves the deterministic scanners' evidence intact.
+MODEL_LAYER_STATUS_KEYS = {
+    "review",
+    "crew",
+    "advisory_parser",
+    "adversarial_verifier",
+    "output_invariants",
+    "response_invariants",  # validates model comments/tests before policy rebuilds comments
+    "crew_output_sanitizer",
+    "semantic_context",
+    "function_context",
+    "coverage",  # model prompt truncation; scanners still read the whole diff
+    "ticket_compliance",
+}
+DETERMINISTIC_ONLY_NOTE = (
+    "AI review unavailable for this run; this is a deterministic scanner finding."
+)
+
+
+def _failed(status: str) -> bool:
+    return "FAIL" in status.upper() or status.upper() == "TRUNCATED"
+
+
+def deterministic_only_publication(response: ReviewAPIResponse) -> bool:
+    """True when the review is incomplete *only* because the model layer failed.
+
+    Then scanner findings may still be posted (the verdict stays non-approving).
+    Any failed deterministic stage, missing source or unexplained incompleteness
+    keeps the old behaviour: nothing is posted.
+    """
+    import os
+
+    if response.analysis_complete:
+        return False
+    if os.getenv("REVIEW_POST_DETERMINISTIC_WHEN_MODEL_UNAVAILABLE", "true").lower() != "true":
+        return False
+    statuses = response.analyzer_status or {}
+    if statuses.get("source_coverage") != "COMPLETED":
+        return False
+    model_failed = False
+    for key, value in statuses.items():
+        name = key[: -len("_error")] if key.endswith("_error") else key
+        if name in MODEL_LAYER_STATUS_KEYS:
+            model_failed = model_failed or _failed(str(value))
+            continue
+        if _failed(str(value)):
+            return False
+    return model_failed
+
+
 def apply_finding_policy(
     response: ReviewAPIResponse,
     suppressed_fingerprints: set[str] | None = None,
@@ -92,6 +143,7 @@ def apply_finding_policy(
             existing_comments_by_fp.setdefault(ic.fingerprint, ic)
         existing_comments_by_loc.setdefault((ic.path, ic.line), ic)
     comments = []
+    deterministic_only = deterministic_only_publication(response)
     for finding in response.findings:
         reasons = []
         location = (finding.file_path, finding.line_number)
@@ -131,7 +183,8 @@ def apply_finding_policy(
                 reasons.append("REFUTED_BY_VERIFIER")
             elif consensus == "UNVERIFIED":
                 reasons.append("UNVERIFIED_MODEL_FINDING")
-        if not response.analysis_complete:
+        model_only = (finding.analyzer_source or "") == "llm-crew"
+        if not response.analysis_complete and not (deterministic_only and not model_only):
             reasons.append("INCOMPLETE_ANALYSIS")
         if suppressed_fingerprints and finding.fingerprint in suppressed_fingerprints:
             reasons.append("USER_SUPPRESSED")
@@ -188,7 +241,8 @@ def apply_finding_policy(
                 path=finding.file_path,
                 line=finding.line_number,
                 fingerprint=finding.fingerprint,
-                comment_body=f"[{finding.severity}] {finding.description}\n\n"
+                comment_body=(f"_{DETERMINISTIC_ONLY_NOTE}_\n\n" if deterministic_only else "")
+                + f"[{finding.severity}] {finding.description}\n\n"
                 f"Evidence ({finding.evidence_grade}): `{snippet}`\n\n"
                 f"Suggested action: {finding.fix_recommendation}\n\n`{finding.fingerprint}`",
                 why=why,
@@ -196,6 +250,8 @@ def apply_finding_policy(
             )
         )
     response.inline_comments = comments
+    if deterministic_only:
+        response.analyzer_status["publication_mode"] = "DETERMINISTIC_ONLY"
     response.analyzer_status["finding_policy"] = "COMPLETED"
     return response
 
@@ -207,6 +263,14 @@ def advisory_summary(response: ReviewAPIResponse, fingerprints: set[str]) -> str
         "",
         f"Analyzed commit: `{response.analyzed_commit}`",
         f"Analysis: {'complete' if response.analysis_complete else 'incomplete; manual review required'}.",
+        *(
+            [
+                "AI review unavailable for this run; only deterministic scanner "
+                "findings are listed."
+            ]
+            if (response.analyzer_status or {}).get("publication_mode") == "DETERMINISTIC_ONLY"
+            else []
+        ),
         "Human reviewers retain merge authority.",
         "",
     ]

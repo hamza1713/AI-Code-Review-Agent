@@ -394,3 +394,70 @@ def test_production_never_executes_generated_code(monkeypatch):
     runner.assert_not_called()
     assert flow.state.analyzer_status["sandbox"] == "SKIPPED_DISABLED"
     assert flow.state.analyzer_status["self_healing"] == "SKIPPED_DISABLED"
+
+
+def test_scanner_findings_publish_when_only_the_ai_layer_failed(
+    monkeypatch, tmp_path, queued_claim
+):
+    """Owner decision 2026-12-03: an AI outage must not silence deterministic findings."""
+    from code_review_agent.platform.base import PlatformPRIdentifier, PlatformPRMetadata
+    from code_review_agent.reviewer_profile import build_profile
+    from code_review_agent.source_snapshot import build_snapshot
+    from code_review_agent.webhook_queue import execute_platform_review
+
+    review = response(
+        analysis_complete=False,
+        analyzer_status={
+            "source_coverage": "COMPLETED",
+            "ast": "COMPLETED",
+            "bandit": "COMPLETED",
+            "static_analysis": "COMPLETED",
+            "synthesis": "COMPLETED",
+            "crew": "FAILED",
+        },
+    )
+    reviewer = build_profile()
+    review.reviewer_profile = reviewer
+    review.reviewer_profile_id = reviewer.profile_id
+    review.input_snapshot_hash = build_snapshot(
+        DIFF, "a" * 40, fetch=lambda _: b"result = eval(user_input)\n"
+    ).snapshot_hash
+    review.verdict = "ESCALATE"
+    client = Mock()
+    client.fetch_pull_request_diff.return_value = DIFF
+    client.fetch_source_file.return_value = b"result = eval(user_input)\n"
+    client.fetch_pull_request_metadata.return_value = PlatformPRMetadata(
+        head_sha="a" * 40, head_ref="feature"
+    )
+    client.list_pull_request_review_comments.return_value = []
+    client.post_pull_request_review.return_value = {"id": 123}
+    ident = PlatformPRIdentifier(
+        platform="github",
+        owner_or_project="org",
+        repo_or_slug="repo",
+        pr_id=1,
+        raw_identifier="org/repo#1",
+    )
+    monkeypatch.setattr(
+        "code_review_agent.platform.factory.get_platform_client",
+        lambda _: (client, ident),
+    )
+
+    @contextmanager
+    def checkout(*args, **kwargs):
+        yield str(tmp_path)
+
+    monkeypatch.setattr("code_review_agent.bot.checkout.temporary_pr_checkout", checkout)
+    monkeypatch.setattr(
+        "code_review_agent.review_service.ReviewService.execute_review",
+        lambda **_: review,
+    )
+    result = execute_platform_review({}, "org/repo#1", **queued_claim("org/repo#1"))
+    assert client.post_pull_request_review.call_count == 1
+    sent = client.post_pull_request_review.call_args.kwargs
+    assert sent["event"] == "COMMENT"
+    assert "AI review unavailable" in sent["body"]
+    assert result["verdict"] == "ESCALATE" and result["analysis_complete"] is False
+    assert result["analyzer_status"]["publication_mode"] == "DETERMINISTIC_ONLY"
+    client.set_commit_status.assert_not_called()
+    client.create_or_update_check_run.assert_not_called()
