@@ -7,7 +7,7 @@
   "reviewer_profile": {
     "schema_version": 1,
     "application_commit": "unreleased-working-tree",
-    "model": "gemini/gemini-3.6-flash",
+    "model": "gemini/gemini-3.8-flash",
     "generation_settings": {
       "max_tokens": 4096,
       "temperature": null
@@ -26,10 +26,10 @@
     "configuration": {
       "python_runtime": "3.12.5",
       "pricing_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-      "expected_provider_model": "gemini-3.6-flash",
+      "expected_provider_model": "gemini-3.8-flash",
       "ollama_model_digest": null,
       "fallback_model": "",
-      "source_tree_sha256": "ef22384a42c998bd43a83e5abce6db69e1d7884facd4fb201005f15f7aca4935",
+      "source_tree_sha256": "bf37f549ae3ce6f248c314c15e6a261d2da3b7bf1cc23d6e93df97eff2a50791",
       "rules_sha256": "e8f3c56fa56a9c947959fe9354fe6ebeaf21635133506d7f7b680fd958d00b9c",
       "team_memory_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "rag_enabled": "false",
@@ -43,10 +43,10 @@
       "scanner_settings": "full-source-isolated-v1"
     }
   },
-  "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+  "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
   "cases": [
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -71,7 +71,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 7.656,
+        "duration_seconds": 1.797,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -79,7 +79,7 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
@@ -92,7 +92,7 @@
       "input_snapshot_hash": "eaa325970c80f89267d55b60effb0a5f8a7f13b28c5317d8ee9319eee6c38b8c"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -117,7 +117,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 3.735,
+        "duration_seconds": 1.656,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -125,7 +125,7 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
@@ -138,7 +138,7 @@
       "input_snapshot_hash": "b9d6dd6382a915aedc39daee5c4d8206ceee9c21a3508843bcf56b3c3925b743"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -163,7 +163,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.844,
+        "duration_seconds": 1.656,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -171,7 +171,7 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
@@ -184,179 +184,7 @@
       "input_snapshot_hash": "b818a1e70b975cb9566f38a15dd596392411b0df0a14afb816ee6fdda047afc1"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
-      "findings": [
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/test_basic.py",
-          "line_number": 1518,
-          "snippet": "    assert r.text == expect_base",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "af82f413729194f7",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/test_basic.py",
-          "line_number": 1526,
-          "snippet": "    assert r.text == expect_xyz",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "6aded6f9b95c9855",
-          "lifecycle_status": "NEW"
-        }
-      ],
-      "analysis_complete": true,
-      "analyzer_status": {
-        "source_coverage": "COMPLETED",
-        "ast": "COMPLETED",
-        "patterns": "COMPLETED_HEURISTIC",
-        "supply_chain": "COMPLETED",
-        "ai_code_defects": "COMPLETED",
-        "trojan_source": "COMPLETED",
-        "bandit": "COMPLETED",
-        "ruff": "COMPLETED",
-        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
-        "static_analysis": "COMPLETED",
-        "governance": "COMPLETED",
-        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
-        "sandbox": "SKIPPED_DISABLED",
-        "self_healing": "SKIPPED_DISABLED",
-        "synthesis": "COMPLETED",
-        "adversarial_verifier": "SKIPPED_DISABLED",
-        "output_invariants": "COMPLETED",
-        "response_invariants": "COMPLETED",
-        "finding_policy": "COMPLETED"
-      },
-      "telemetry": {
-        "duration_seconds": 5.797,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
-        "estimated_cost_usd": null,
-        "token_usage_source": "UNAVAILABLE",
-        "cost_source": "UNAVAILABLE",
-        "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
-        "models_used": [],
-        "fallback_used": false,
-        "sast_findings_count": 3,
-        "rule_violations_count": 0,
-        "inline_comments_count": 3,
-        "final_verdict": "# Pull Request Review Report\n\n"
-      },
-      "id": "flask-5634",
-      "sha256": "2699629b1724efc3e2590b7e7b219d73b33e67737a644bc46ab9edc88b10ada1",
-      "input_snapshot_hash": "fbc055ecb3bdaa057c2ccf4368254ee01a0ed561d28dfe379c1428cb3414052a"
-    },
-    {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
-      "findings": [
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/test_cli.py",
-          "line_number": 556,
-          "snippet": "    assert not load_dotenv(\"non-existent-file\", load_defaults=False)",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "e53c178203e11900",
-          "lifecycle_status": "NEW"
-        }
-      ],
-      "analysis_complete": true,
-      "analyzer_status": {
-        "source_coverage": "COMPLETED",
-        "ast": "COMPLETED",
-        "patterns": "COMPLETED_HEURISTIC",
-        "supply_chain": "COMPLETED",
-        "ai_code_defects": "COMPLETED",
-        "trojan_source": "COMPLETED",
-        "bandit": "COMPLETED",
-        "ruff": "COMPLETED",
-        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
-        "static_analysis": "COMPLETED",
-        "governance": "COMPLETED",
-        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
-        "sandbox": "SKIPPED_DISABLED",
-        "self_healing": "SKIPPED_DISABLED",
-        "synthesis": "COMPLETED",
-        "adversarial_verifier": "SKIPPED_DISABLED",
-        "output_invariants": "COMPLETED",
-        "response_invariants": "COMPLETED",
-        "finding_policy": "COMPLETED"
-      },
-      "telemetry": {
-        "duration_seconds": 3.562,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
-        "estimated_cost_usd": null,
-        "token_usage_source": "UNAVAILABLE",
-        "cost_source": "UNAVAILABLE",
-        "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
-        "models_used": [],
-        "fallback_used": false,
-        "sast_findings_count": 1,
-        "rule_violations_count": 0,
-        "inline_comments_count": 1,
-        "final_verdict": "# Pull Request Review Report\n\n"
-      },
-      "id": "flask-5630",
-      "sha256": "7b9e206984176881947a29d7ae25b5682e1f2a883c3593ddbc74bcb4ebdaa430",
-      "input_snapshot_hash": "44534f911a0a0c3db5d8aab4cfe9a07d162e9986679d9d66418d705a758163a1"
-    },
-    {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -381,7 +209,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.719,
+        "duration_seconds": 3.687,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -389,7 +217,99 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
+        "models_used": [],
+        "fallback_used": false,
+        "sast_findings_count": 0,
+        "rule_violations_count": 0,
+        "inline_comments_count": 0,
+        "final_verdict": "# Pull Request Review Report\n\n"
+      },
+      "id": "flask-5634",
+      "sha256": "2699629b1724efc3e2590b7e7b219d73b33e67737a644bc46ab9edc88b10ada1",
+      "input_snapshot_hash": "fbc055ecb3bdaa057c2ccf4368254ee01a0ed561d28dfe379c1428cb3414052a"
+    },
+    {
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
+      "findings": [],
+      "analysis_complete": true,
+      "analyzer_status": {
+        "source_coverage": "COMPLETED",
+        "ast": "COMPLETED",
+        "patterns": "COMPLETED_HEURISTIC",
+        "supply_chain": "COMPLETED",
+        "ai_code_defects": "COMPLETED",
+        "trojan_source": "COMPLETED",
+        "bandit": "COMPLETED",
+        "ruff": "COMPLETED",
+        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
+        "static_analysis": "COMPLETED",
+        "governance": "COMPLETED",
+        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
+        "sandbox": "SKIPPED_DISABLED",
+        "self_healing": "SKIPPED_DISABLED",
+        "synthesis": "COMPLETED",
+        "adversarial_verifier": "SKIPPED_DISABLED",
+        "output_invariants": "COMPLETED",
+        "response_invariants": "COMPLETED",
+        "finding_policy": "COMPLETED"
+      },
+      "telemetry": {
+        "duration_seconds": 2.907,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": null,
+        "token_usage_source": "UNAVAILABLE",
+        "cost_source": "UNAVAILABLE",
+        "pricing_as_of": null,
+        "model_used": "gemini/gemini-3.8-flash",
+        "models_used": [],
+        "fallback_used": false,
+        "sast_findings_count": 0,
+        "rule_violations_count": 0,
+        "inline_comments_count": 0,
+        "final_verdict": "# Pull Request Review Report\n\n"
+      },
+      "id": "flask-5630",
+      "sha256": "7b9e206984176881947a29d7ae25b5682e1f2a883c3593ddbc74bcb4ebdaa430",
+      "input_snapshot_hash": "44534f911a0a0c3db5d8aab4cfe9a07d162e9986679d9d66418d705a758163a1"
+    },
+    {
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
+      "findings": [],
+      "analysis_complete": true,
+      "analyzer_status": {
+        "source_coverage": "COMPLETED",
+        "ast": "COMPLETED",
+        "patterns": "COMPLETED_HEURISTIC",
+        "supply_chain": "COMPLETED",
+        "ai_code_defects": "COMPLETED",
+        "trojan_source": "COMPLETED",
+        "bandit": "COMPLETED",
+        "ruff": "COMPLETED",
+        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
+        "static_analysis": "COMPLETED",
+        "governance": "COMPLETED",
+        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
+        "sandbox": "SKIPPED_DISABLED",
+        "self_healing": "SKIPPED_DISABLED",
+        "synthesis": "COMPLETED",
+        "adversarial_verifier": "SKIPPED_DISABLED",
+        "output_invariants": "COMPLETED",
+        "response_invariants": "COMPLETED",
+        "finding_policy": "COMPLETED"
+      },
+      "telemetry": {
+        "duration_seconds": 1.718,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": null,
+        "token_usage_source": "UNAVAILABLE",
+        "cost_source": "UNAVAILABLE",
+        "pricing_as_of": null,
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
@@ -402,7 +322,191 @@
       "input_snapshot_hash": "045e44173072db6375d3df10cd1e53f2f83c53a48421530338b5b90701e90ce8"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
+      "findings": [],
+      "analysis_complete": true,
+      "analyzer_status": {
+        "source_coverage": "COMPLETED",
+        "ast": "COMPLETED",
+        "patterns": "COMPLETED_HEURISTIC",
+        "supply_chain": "COMPLETED",
+        "ai_code_defects": "COMPLETED",
+        "trojan_source": "COMPLETED",
+        "bandit": "COMPLETED",
+        "ruff": "COMPLETED",
+        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
+        "static_analysis": "COMPLETED",
+        "governance": "COMPLETED",
+        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
+        "sandbox": "SKIPPED_DISABLED",
+        "self_healing": "SKIPPED_DISABLED",
+        "synthesis": "COMPLETED",
+        "adversarial_verifier": "SKIPPED_DISABLED",
+        "output_invariants": "COMPLETED",
+        "response_invariants": "COMPLETED",
+        "finding_policy": "COMPLETED"
+      },
+      "telemetry": {
+        "duration_seconds": 1.922,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": null,
+        "token_usage_source": "UNAVAILABLE",
+        "cost_source": "UNAVAILABLE",
+        "pricing_as_of": null,
+        "model_used": "gemini/gemini-3.8-flash",
+        "models_used": [],
+        "fallback_used": false,
+        "sast_findings_count": 0,
+        "rule_violations_count": 0,
+        "inline_comments_count": 0,
+        "final_verdict": "# Pull Request Review Report\n\n"
+      },
+      "id": "httpx-3699",
+      "sha256": "acf37a9389ad53fb8ce90681ad2a26c96a5959dfb73a6692f78949959d6c6be3",
+      "input_snapshot_hash": "837590868085ed55c637ed3830174988551bda69074dc2dd6e5d7f6c2e25eac7"
+    },
+    {
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
+      "findings": [],
+      "analysis_complete": true,
+      "analyzer_status": {
+        "source_coverage": "COMPLETED",
+        "ast": "COMPLETED",
+        "patterns": "COMPLETED_HEURISTIC",
+        "supply_chain": "COMPLETED",
+        "ai_code_defects": "COMPLETED",
+        "trojan_source": "COMPLETED",
+        "bandit": "COMPLETED",
+        "ruff": "COMPLETED",
+        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
+        "static_analysis": "COMPLETED",
+        "governance": "COMPLETED",
+        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
+        "sandbox": "SKIPPED_DISABLED",
+        "self_healing": "SKIPPED_DISABLED",
+        "synthesis": "COMPLETED",
+        "adversarial_verifier": "SKIPPED_DISABLED",
+        "output_invariants": "COMPLETED",
+        "response_invariants": "COMPLETED",
+        "finding_policy": "COMPLETED"
+      },
+      "telemetry": {
+        "duration_seconds": 2.5,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": null,
+        "token_usage_source": "UNAVAILABLE",
+        "cost_source": "UNAVAILABLE",
+        "pricing_as_of": null,
+        "model_used": "gemini/gemini-3.8-flash",
+        "models_used": [],
+        "fallback_used": false,
+        "sast_findings_count": 0,
+        "rule_violations_count": 0,
+        "inline_comments_count": 0,
+        "final_verdict": "# Pull Request Review Report\n\n"
+      },
+      "id": "httpx-3651",
+      "sha256": "b2d0d74dfcb705f2ef14910d509127e34049e16cef772f8f6bb516329d857fad",
+      "input_snapshot_hash": "8a8884ef212358dbe345727b600109df16864755ff592ece4ac490b0bc21c0d2"
+    },
+    {
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
+      "findings": [],
+      "analysis_complete": true,
+      "analyzer_status": {
+        "source_coverage": "COMPLETED",
+        "ast": "COMPLETED",
+        "patterns": "COMPLETED_HEURISTIC",
+        "supply_chain": "COMPLETED",
+        "ai_code_defects": "COMPLETED",
+        "trojan_source": "COMPLETED",
+        "bandit": "COMPLETED",
+        "ruff": "COMPLETED",
+        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
+        "static_analysis": "COMPLETED",
+        "governance": "COMPLETED",
+        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
+        "sandbox": "SKIPPED_DISABLED",
+        "self_healing": "SKIPPED_DISABLED",
+        "synthesis": "COMPLETED",
+        "adversarial_verifier": "SKIPPED_DISABLED",
+        "output_invariants": "COMPLETED",
+        "response_invariants": "COMPLETED",
+        "finding_policy": "COMPLETED"
+      },
+      "telemetry": {
+        "duration_seconds": 2.015,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": null,
+        "token_usage_source": "UNAVAILABLE",
+        "cost_source": "UNAVAILABLE",
+        "pricing_as_of": null,
+        "model_used": "gemini/gemini-3.8-flash",
+        "models_used": [],
+        "fallback_used": false,
+        "sast_findings_count": 0,
+        "rule_violations_count": 0,
+        "inline_comments_count": 0,
+        "final_verdict": "# Pull Request Review Report\n\n"
+      },
+      "id": "httpx-3440",
+      "sha256": "86c862b4befac0f7871fbeffdbec0226d62ee4d15c57159641765eb8d8bf1fcc",
+      "input_snapshot_hash": "e91d3d7236c74ff757e0d4c36ceec48bcbd849c5a6af20d4e52fca7f4be6eb3f"
+    },
+    {
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
+      "findings": [],
+      "analysis_complete": true,
+      "analyzer_status": {
+        "source_coverage": "COMPLETED",
+        "ast": "COMPLETED",
+        "patterns": "COMPLETED_HEURISTIC",
+        "supply_chain": "COMPLETED",
+        "ai_code_defects": "COMPLETED",
+        "trojan_source": "COMPLETED",
+        "bandit": "COMPLETED",
+        "ruff": "COMPLETED",
+        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
+        "static_analysis": "COMPLETED",
+        "governance": "COMPLETED",
+        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
+        "sandbox": "SKIPPED_DISABLED",
+        "self_healing": "SKIPPED_DISABLED",
+        "synthesis": "COMPLETED",
+        "adversarial_verifier": "SKIPPED_DISABLED",
+        "output_invariants": "COMPLETED",
+        "response_invariants": "COMPLETED",
+        "finding_policy": "COMPLETED"
+      },
+      "telemetry": {
+        "duration_seconds": 1.641,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": null,
+        "token_usage_source": "UNAVAILABLE",
+        "cost_source": "UNAVAILABLE",
+        "pricing_as_of": null,
+        "model_used": "gemini/gemini-3.8-flash",
+        "models_used": [],
+        "fallback_used": false,
+        "sast_findings_count": 0,
+        "rule_violations_count": 0,
+        "inline_comments_count": 0,
+        "final_verdict": "# Pull Request Review Report\n\n"
+      },
+      "id": "httpx-3418",
+      "sha256": "14b8d963e6e15311b631d5dde4918028173682b7d6274989324b2d4eb4c6d218",
+      "input_snapshot_hash": "92b7d9a8bc28e788835d9028a471315fa44754adebd2e78f3ae28009376426bc"
+    },
+    {
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -435,381 +539,12 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
-        "final_verdict": "# Pull Request Review Report\n\n"
-      },
-      "id": "httpx-3699",
-      "sha256": "acf37a9389ad53fb8ce90681ad2a26c96a5959dfb73a6692f78949959d6c6be3",
-      "input_snapshot_hash": "837590868085ed55c637ed3830174988551bda69074dc2dd6e5d7f6c2e25eac7"
-    },
-    {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
-      "findings": [
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/test_content.py",
-          "line_number": 492,
-          "snippet": "    assert \"\u00e7a va\" in response.text, (",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "5280996554174f77",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/test_content.py",
-          "line_number": 501,
-          "snippet": "    assert response.text == '{\"cl\u00e9\":\"valeur\",\"liste\":[1,2,3]}', (",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "1eb0f4adb1f87242",
-          "lifecycle_status": "NEW"
-        }
-      ],
-      "analysis_complete": true,
-      "analyzer_status": {
-        "source_coverage": "COMPLETED",
-        "ast": "COMPLETED",
-        "patterns": "COMPLETED_HEURISTIC",
-        "supply_chain": "COMPLETED",
-        "ai_code_defects": "COMPLETED",
-        "trojan_source": "COMPLETED",
-        "bandit": "COMPLETED",
-        "ruff": "COMPLETED",
-        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
-        "static_analysis": "COMPLETED",
-        "governance": "COMPLETED",
-        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
-        "sandbox": "SKIPPED_DISABLED",
-        "self_healing": "SKIPPED_DISABLED",
-        "synthesis": "COMPLETED",
-        "adversarial_verifier": "SKIPPED_DISABLED",
-        "output_invariants": "COMPLETED",
-        "response_invariants": "COMPLETED",
-        "finding_policy": "COMPLETED"
-      },
-      "telemetry": {
-        "duration_seconds": 3.485,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
-        "estimated_cost_usd": null,
-        "token_usage_source": "UNAVAILABLE",
-        "cost_source": "UNAVAILABLE",
-        "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
-        "models_used": [],
-        "fallback_used": false,
-        "sast_findings_count": 2,
-        "rule_violations_count": 0,
-        "inline_comments_count": 2,
-        "final_verdict": "# Pull Request Review Report\n\n"
-      },
-      "id": "httpx-3651",
-      "sha256": "b2d0d74dfcb705f2ef14910d509127e34049e16cef772f8f6bb516329d857fad",
-      "input_snapshot_hash": "8a8884ef212358dbe345727b600109df16864755ff592ece4ac490b0bc21c0d2"
-    },
-    {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
-      "findings": [
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/models/test_requests.py",
-          "line_number": 233,
-          "snippet": "    assert str(request.url) == \"http://example.com\"",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "3de8ffb702c43b2e",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/models/test_requests.py",
-          "line_number": 238,
-          "snippet": "    assert str(request.url) == \"http://example.com?a=1&b=2\"",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "d114e373094eef93",
-          "lifecycle_status": "NEW"
-        }
-      ],
-      "analysis_complete": true,
-      "analyzer_status": {
-        "source_coverage": "COMPLETED",
-        "ast": "COMPLETED",
-        "patterns": "COMPLETED_HEURISTIC",
-        "supply_chain": "COMPLETED",
-        "ai_code_defects": "COMPLETED",
-        "trojan_source": "COMPLETED",
-        "bandit": "COMPLETED",
-        "ruff": "COMPLETED",
-        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
-        "static_analysis": "COMPLETED",
-        "governance": "COMPLETED",
-        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
-        "sandbox": "SKIPPED_DISABLED",
-        "self_healing": "SKIPPED_DISABLED",
-        "synthesis": "COMPLETED",
-        "adversarial_verifier": "SKIPPED_DISABLED",
-        "output_invariants": "COMPLETED",
-        "response_invariants": "COMPLETED",
-        "finding_policy": "COMPLETED"
-      },
-      "telemetry": {
-        "duration_seconds": 2.312,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
-        "estimated_cost_usd": null,
-        "token_usage_source": "UNAVAILABLE",
-        "cost_source": "UNAVAILABLE",
-        "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
-        "models_used": [],
-        "fallback_used": false,
-        "sast_findings_count": 3,
-        "rule_violations_count": 0,
-        "inline_comments_count": 3,
-        "final_verdict": "# Pull Request Review Report\n\n"
-      },
-      "id": "httpx-3440",
-      "sha256": "86c862b4befac0f7871fbeffdbec0226d62ee4d15c57159641765eb8d8bf1fcc",
-      "input_snapshot_hash": "e91d3d7236c74ff757e0d4c36ceec48bcbd849c5a6af20d4e52fca7f4be6eb3f"
-    },
-    {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
-      "findings": [],
-      "analysis_complete": true,
-      "analyzer_status": {
-        "source_coverage": "COMPLETED",
-        "ast": "COMPLETED",
-        "patterns": "COMPLETED_HEURISTIC",
-        "supply_chain": "COMPLETED",
-        "ai_code_defects": "COMPLETED",
-        "trojan_source": "COMPLETED",
-        "bandit": "COMPLETED",
-        "ruff": "COMPLETED",
-        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
-        "static_analysis": "COMPLETED",
-        "governance": "COMPLETED",
-        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
-        "sandbox": "SKIPPED_DISABLED",
-        "self_healing": "SKIPPED_DISABLED",
-        "synthesis": "COMPLETED",
-        "adversarial_verifier": "SKIPPED_DISABLED",
-        "output_invariants": "COMPLETED",
-        "response_invariants": "COMPLETED",
-        "finding_policy": "COMPLETED"
-      },
-      "telemetry": {
-        "duration_seconds": 2.375,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
-        "estimated_cost_usd": null,
-        "token_usage_source": "UNAVAILABLE",
-        "cost_source": "UNAVAILABLE",
-        "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
-        "models_used": [],
-        "fallback_used": false,
-        "sast_findings_count": 0,
-        "rule_violations_count": 0,
-        "inline_comments_count": 0,
-        "final_verdict": "# Pull Request Review Report\n\n"
-      },
-      "id": "httpx-3418",
-      "sha256": "14b8d963e6e15311b631d5dde4918028173682b7d6274989324b2d4eb4c6d218",
-      "input_snapshot_hash": "92b7d9a8bc28e788835d9028a471315fa44754adebd2e78f3ae28009376426bc"
-    },
-    {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
-      "findings": [
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/models/test_headers.py",
-          "line_number": 190,
-          "snippet": "    assert repr(headers_class) == f\"Headers({as_dict!r})\"",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "607f729749f030a9",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/models/test_headers.py",
-          "line_number": 214,
-          "snippet": "    assert all(link in all_links for link in expected)",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "edb5c01396b68126",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/models/test_headers.py",
-          "line_number": 219,
-          "snippet": "    assert all_links == {}",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "c4c5c4594999474c",
-          "lifecycle_status": "NEW"
-        }
-      ],
-      "analysis_complete": true,
-      "analyzer_status": {
-        "source_coverage": "COMPLETED",
-        "ast": "COMPLETED",
-        "patterns": "COMPLETED_HEURISTIC",
-        "supply_chain": "COMPLETED",
-        "ai_code_defects": "COMPLETED",
-        "trojan_source": "COMPLETED",
-        "bandit": "COMPLETED",
-        "ruff": "COMPLETED",
-        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
-        "static_analysis": "COMPLETED",
-        "governance": "COMPLETED",
-        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
-        "sandbox": "SKIPPED_DISABLED",
-        "self_healing": "SKIPPED_DISABLED",
-        "synthesis": "COMPLETED",
-        "adversarial_verifier": "SKIPPED_DISABLED",
-        "output_invariants": "COMPLETED",
-        "response_invariants": "COMPLETED",
-        "finding_policy": "COMPLETED"
-      },
-      "telemetry": {
-        "duration_seconds": 3.781,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
-        "estimated_cost_usd": null,
-        "token_usage_source": "UNAVAILABLE",
-        "cost_source": "UNAVAILABLE",
-        "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
-        "models_used": [],
-        "fallback_used": false,
-        "sast_findings_count": 3,
-        "rule_violations_count": 0,
-        "inline_comments_count": 3,
         "final_verdict": "# Pull Request Review Report\n\n"
       },
       "id": "httpx-3387",
@@ -817,7 +552,7 @@
       "input_snapshot_hash": "a6684241a2fa5b0c9f1c06260ff032fcb84f11ab3d9f925426922d9c8d8d0650"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -842,7 +577,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 4.281,
+        "duration_seconds": 2.297,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -850,7 +585,7 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
@@ -863,266 +598,7 @@
       "input_snapshot_hash": "2af9425352de39a179e86c0feda80fc7574f5d3dbf67203773807567f2e7cd37"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
-      "findings": [
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/client/test_auth.py",
-          "line_number": 746,
-          "snippet": "    assert response.json() == {\"auth\": '{\"auth\":\"xyz\"}'}",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "cbf285461f288f18",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/client/test_auth.py",
-          "line_number": 762,
-          "snippet": "    assert response.json() == {\"auth\": '{\"auth\":\"xyz\"}'}",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "WITHHELD",
-          "publication_reasons": [
-            "DUPLICATE_IDENTITY"
-          ],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "cbf285461f288f18",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/models/test_requests.py",
-          "line_number": 65,
-          "snippet": "    assert request.content == b'{\"test\":123}'",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "3db65978284f0563",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/models/test_requests.py",
-          "line_number": 186,
-          "snippet": "    assert pickle_request.content == b'{\"test\":123}'",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "22c90885473d6ea7",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/models/test_responses.py",
-          "line_number": 84,
-          "snippet": "    assert str(response.json()) == \"{'hello': 'world'}\"",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "ab3a14c6834c3887",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/test_content.py",
-          "line_number": 180,
-          "snippet": "    assert sync_content == b'{\"Hello\":\"world!\"}'",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "61d9968706874d5f",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/test_content.py",
-          "line_number": 495,
-          "snippet": "    assert (",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "c100b4e83721ddd1",
-          "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/test_content.py",
-          "line_number": 506,
-          "snippet": "    assert (",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "WITHHELD",
-          "publication_reasons": [
-            "DUPLICATE_IDENTITY"
-          ],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "c100b4e83721ddd1",
-          "lifecycle_status": "NEW"
-        }
-      ],
-      "analysis_complete": true,
-      "analyzer_status": {
-        "source_coverage": "COMPLETED",
-        "ast": "COMPLETED",
-        "patterns": "COMPLETED_HEURISTIC",
-        "supply_chain": "COMPLETED",
-        "ai_code_defects": "COMPLETED",
-        "trojan_source": "COMPLETED",
-        "bandit": "COMPLETED",
-        "ruff": "COMPLETED",
-        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
-        "static_analysis": "COMPLETED",
-        "governance": "COMPLETED",
-        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
-        "sandbox": "SKIPPED_DISABLED",
-        "self_healing": "SKIPPED_DISABLED",
-        "synthesis": "COMPLETED",
-        "adversarial_verifier": "SKIPPED_DISABLED",
-        "output_invariants": "COMPLETED",
-        "response_invariants": "COMPLETED",
-        "finding_policy": "COMPLETED"
-      },
-      "telemetry": {
-        "duration_seconds": 4.469,
-        "prompt_tokens": 0,
-        "completion_tokens": 0,
-        "total_tokens": 0,
-        "estimated_cost_usd": null,
-        "token_usage_source": "UNAVAILABLE",
-        "cost_source": "UNAVAILABLE",
-        "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
-        "models_used": [],
-        "fallback_used": false,
-        "sast_findings_count": 11,
-        "rule_violations_count": 0,
-        "inline_comments_count": 11,
-        "final_verdict": "# Pull Request Review Report\n\n"
-      },
-      "id": "httpx-3367",
-      "sha256": "81bfd10a829d0508892f5376c6df57e7b63dfaf09321474120c3e5a05a30a52c",
-      "input_snapshot_hash": "615267bd3144440f36a13d03eb4b092fd614599a87c298a8bc88923692014c31"
-    },
-    {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -1147,7 +623,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.047,
+        "duration_seconds": 6.047,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1155,7 +631,53 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
+        "models_used": [],
+        "fallback_used": false,
+        "sast_findings_count": 0,
+        "rule_violations_count": 0,
+        "inline_comments_count": 0,
+        "final_verdict": "# Pull Request Review Report\n\n"
+      },
+      "id": "httpx-3367",
+      "sha256": "81bfd10a829d0508892f5376c6df57e7b63dfaf09321474120c3e5a05a30a52c",
+      "input_snapshot_hash": "615267bd3144440f36a13d03eb4b092fd614599a87c298a8bc88923692014c31"
+    },
+    {
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
+      "findings": [],
+      "analysis_complete": true,
+      "analyzer_status": {
+        "source_coverage": "COMPLETED",
+        "ast": "COMPLETED",
+        "patterns": "COMPLETED_HEURISTIC",
+        "supply_chain": "COMPLETED",
+        "ai_code_defects": "COMPLETED",
+        "trojan_source": "COMPLETED",
+        "bandit": "COMPLETED",
+        "ruff": "COMPLETED",
+        "semgrep": "SKIPPED_OPTIONAL_UNAVAILABLE",
+        "static_analysis": "COMPLETED",
+        "governance": "COMPLETED",
+        "review": "SKIPPED_COMPARISON_DETERMINISTIC",
+        "sandbox": "SKIPPED_DISABLED",
+        "self_healing": "SKIPPED_DISABLED",
+        "synthesis": "COMPLETED",
+        "adversarial_verifier": "SKIPPED_DISABLED",
+        "output_invariants": "COMPLETED",
+        "response_invariants": "COMPLETED",
+        "finding_policy": "COMPLETED"
+      },
+      "telemetry": {
+        "duration_seconds": 2.391,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "estimated_cost_usd": null,
+        "token_usage_source": "UNAVAILABLE",
+        "cost_source": "UNAVAILABLE",
+        "pricing_as_of": null,
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
@@ -1168,7 +690,7 @@
       "input_snapshot_hash": "7d90ce738bbcde0bcb961927e1a7534eaa25b1ea93bc94e7cf650647e25cd5b4"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [
         {
           "rule_id": "BANDIT-B101",
@@ -1220,7 +742,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.578,
+        "duration_seconds": 2.891,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1228,7 +750,7 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 1,
@@ -1241,7 +763,7 @@
       "input_snapshot_hash": "f7cfe708f85a3ad9c81a30042afb23de8f3412ac77df1001938ca6b981698121"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [
         {
           "rule_id": "BANDIT-B113",
@@ -1268,32 +790,6 @@
           },
           "fingerprint": "4aa9a43ee8dd8fa9",
           "lifecycle_status": "NEW"
-        },
-        {
-          "rule_id": "BANDIT-B101",
-          "cwe": "CWE-703",
-          "category": "SECURITY",
-          "name": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "description": "[Bandit] assert_used: Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
-          "severity": "LOW",
-          "file_path": "tests/test_requests.py",
-          "line_number": 1098,
-          "snippet": "        assert r.status_code == 200",
-          "fix_recommendation": "Remediate according to Bandit B101 guidelines (https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html)",
-          "analyzer_source": "bandit",
-          "finding_id": null,
-          "pr_id": null,
-          "publication_status": "ELIGIBLE",
-          "publication_reasons": [],
-          "blocking": false,
-          "evidence_grade": "HEURISTIC",
-          "evidence_provenance": {
-            "sources": [
-              "bandit"
-            ]
-          },
-          "fingerprint": "e4ee4ec6c58b2e80",
-          "lifecycle_status": "NEW"
         }
       ],
       "analysis_complete": true,
@@ -1319,7 +815,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 14.25,
+        "duration_seconds": 4.266,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1327,12 +823,12 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
-        "sast_findings_count": 3,
+        "sast_findings_count": 1,
         "rule_violations_count": 0,
-        "inline_comments_count": 3,
+        "inline_comments_count": 1,
         "final_verdict": "# Pull Request Review Report\n\n"
       },
       "id": "requests-7502",
@@ -1340,7 +836,7 @@
       "input_snapshot_hash": "f55401bc3022ae56ee9c8c1e68156f6c441ff1f84b20af27de37b0694af94514"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -1365,7 +861,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.219,
+        "duration_seconds": 1.656,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1373,7 +869,7 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
@@ -1386,7 +882,7 @@
       "input_snapshot_hash": "025edb8f0aadc9d17428904dec1a6469eda8ce2b73334d2e740ed914f2a8cecf"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -1411,7 +907,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.235,
+        "duration_seconds": 1.844,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1419,7 +915,7 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
@@ -1432,7 +928,7 @@
       "input_snapshot_hash": "d7fb63cbd49caf0c672f1785e1b4274fea3157ed6f10dc0cbd80cd3195d3a25a"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -1457,7 +953,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.25,
+        "duration_seconds": 1.625,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1465,7 +961,7 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 0,
@@ -1478,7 +974,7 @@
       "input_snapshot_hash": "34be1d5c945677f4ff1edf63d5079ec93cc6a7a00b9ee0e8c4e7c705bb968fba"
     },
     {
-      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
+      "reviewer_profile_id": "8586c86f6602b7820650a4bbf7a23dfa6c4610b17bad42307872328bf6d375dd",
       "findings": [
         {
           "rule_id": "SEC-CRYPTO-001",
@@ -1582,7 +1078,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.922,
+        "duration_seconds": 1.828,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1590,7 +1086,7 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.6-flash",
+        "model_used": "gemini/gemini-3.8-flash",
         "models_used": [],
         "fallback_used": false,
         "sast_findings_count": 3,
