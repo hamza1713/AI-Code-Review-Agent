@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "corpus_version": "public-pr-v2",
+  "split": "development",
+  "note": "Owner-chosen limits for the CI quality gate. null means not yet chosen. While labels are UNREVIEWED the gate reports AWAITING_LABELS; once every case is adjudicated, min_precision and max_clean_pr_false_alarm_rate must be set or the gate fails. Values are proportions in [0, 1]. Change them only in a reviewed PR.",
+  "thresholds": {
+    "min_precision": null,
+    "max_clean_pr_false_alarm_rate": null,
+    "min_recall": null,
+    "min_cohort_kappa": null
+  }
+}
