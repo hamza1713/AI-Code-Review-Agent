@@ -45,3 +45,49 @@ class TestBanditRunner:
 """
         findings = BanditRunner.scan_diff(safe_diff)
         assert len(findings) == 0
+
+
+def _assert_diff(path: str) -> str:
+    return (
+        f"diff --git a/{path} b/{path}\n"
+        f"--- a/{path}\n"
+        f"+++ b/{path}\n"
+        "@@ -1,2 +1,3 @@\n"
+        " def check(value, expected):\n"
+        "+    assert value == expected\n"
+        "     return value\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("tests/test_api.py", True),
+        ("pkg/tests/helpers.py", True),
+        ("src/test/util.py", True),
+        ("test_basic.py", True),
+        ("app/api_test.py", True),
+        ("tests/conftest.py", True),
+        ("app/latest.py", False),
+        ("contest/app.py", False),
+        ("app/testing_utils.py", False),
+        ("tests/fixture.json", False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_is_test_file(path, expected):
+    from code_review_agent.tools.bandit_runner import is_test_file
+
+    assert is_test_file(path) is expected
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "path, flagged",
+    [("tests/test_api.py", False), ("app/validators.py", True)],
+)
+def test_b101_assert_is_only_reported_outside_tests(path, flagged):
+    """pytest asserts are not findings; asserts in production code still are (python -O strips them)."""
+    findings = BanditRunner.scan_diff(_assert_diff(path))
+    assert any(f.rule_id == "BANDIT-B101" for f in findings) is flagged

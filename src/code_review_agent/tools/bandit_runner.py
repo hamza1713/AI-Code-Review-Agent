@@ -48,6 +48,27 @@ def is_safe_subprocess_call(text: str) -> bool:
     return False
 
 
+_TEST_DIRS = {"test", "tests", "testing"}
+
+
+def is_test_file(path: str | None) -> bool:
+    """True for pytest-style test modules: under a test directory, ``test_*.py``,
+    ``*_test.py`` or ``conftest.py``. Matches whole path segments only, so names
+    like ``latest.py`` or ``contest/`` are not treated as tests."""
+    if not path:
+        return False
+    parts = [p for p in path.replace("\\", "/").lower().split("/") if p]
+    if not parts or not parts[-1].endswith(".py"):
+        return False
+    name = parts[-1]
+    return (
+        any(part in _TEST_DIRS for part in parts[:-1])
+        or name.startswith("test_")
+        or name.endswith("_test.py")
+        or name == "conftest.py"
+    )
+
+
 class BanditRunner:
     """Wrapper around Bandit for Python AST security scanning."""
 
@@ -265,6 +286,11 @@ class BanditRunner:
                         raise ValueError("UNKNOWN_SCANNER_PATH")
                 if not rel_file:
                     rel_file = raw_filename or "app/file.py"
+
+                # 3. B101 (assert_used) is how pytest expresses checks; it only matters in
+                #    production code that may run under `python -O`.
+                if test_id == "B101" and is_test_file(rel_file):
+                    continue
 
                 if line_maps and rel_file in line_maps:
                     line_no_mapping, added_lines = line_maps[rel_file]
