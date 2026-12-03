@@ -40,7 +40,9 @@ Daily online backup:
 docker compose exec web review-db backup --database /data/review.db --file /data/backups/daily-YYYYMMDD.db
 ```
 
-The command uses SQLite's online backup API and runs an integrity check. Never copy only a live `.db` file while ignoring its WAL. Copy completed backups off-host using your approved encrypted storage service. Retain at least 7 daily and 4 weekly backups; protect them like source code and credentials. Perform a restoration drill monthly and before release approval.
+The command uses SQLite's online backup API and runs an integrity check. Never copy only a live `.db` file while ignoring its WAL. Copy completed backups off-host using your approved encrypted storage service.
+
+`scripts/backup_offhost.sh` automates the daily backup on the Docker host. It runs the online backup, copies the file out of the volume, encrypts it with [age](https://age-encryption.org) to `BACKUP_AGE_RECIPIENT` and deletes the plaintext. It then uploads the `.age` file and its SHA-256 with `BACKUP_OFFHOST_COMMAND` (for example `rclone copyto {file} offsite:review/{name}`). Only after both uploads succeed does it write `/data/backups/last-offhost-backup`, which drives the `ReviewOffhostBackupMissing` alert. Run it from cron or a systemd timer, and check the planned steps first with `--dry-run`. Keep the age **identity** (private key) offline, away from the host. Retention is configured on the off-host store. Retain at least 7 daily and 4 weekly backups; protect them like source code and credentials. Perform a restoration drill monthly and before release approval.
 
 Offline restore (stop the web service first):
 
@@ -65,6 +67,14 @@ The UI reports “Not enough data” for empty denominators. Windows use first c
 ## Monitoring
 
 `/health/live` checks process liveness. `/health/ready` checks schema compatibility, database access and worker-loop operation. Neither exposes queue contents. Authenticated `/metrics` returns queue depth/age, active workers, failures, uncertain publications, database availability and reaction polling lag. JSON application logs redact configured secrets and bearer credentials. Disable proxy request logging or redact query strings; never enable raw request-body logging.
+
+Authenticated `GET /api/metrics/prometheus` serves the same numbers in Prometheus text format. It requires the operator token; tenant tokens are refused. `docker-compose.monitoring.yml` adds Prometheus and Alertmanager (digest-pinned, read-only, non-root, no published ports). Put the operator token in a file readable only by the operator and set `REVIEW_METRICS_TOKEN_FILE` to its path. Set your pager or chat webhook in a copy of `deploy/monitoring/alertmanager.yml` and point `REVIEW_ALERTMANAGER_CONFIG` at it. Then run:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+```
+
+`deploy/monitoring/alerts.yml` implements the alerts below except disk and OOM, which need node-exporter or cAdvisor on the host. CI unit-tests the rules with `promtool test rules deploy/monitoring/alerts.test.yml`.
 
 Configure host alerts for readiness failure, any reconciliation-required publication, a nonzero failed-job increase, oldest queue age above the agreed review latency, reaction lag above 15 minutes, and absent daily off-host backup confirmation. Alert at 80% disk utilization and at less than two days of measured storage growth remaining. A database error/readiness failure must stop admission; preserve the database and WAL before recovery. Monitor container memory/OOM events and tune limits from the release load test.
 

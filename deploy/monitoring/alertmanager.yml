@@ -1,0 +1,18 @@
+# Example Alertmanager routing. Replace the webhook URL with your pager/chat
+# integration (Slack, PagerDuty, Opsgenie, email...) before relying on it.
+route:
+  receiver: operator
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: operator
+      repeat_interval: 1h
+
+receivers:
+  - name: operator
+    webhook_configs:
+      - url: http://127.0.0.1:9/replace-with-your-alert-webhook
+        send_resolved: true

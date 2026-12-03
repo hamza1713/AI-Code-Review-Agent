@@ -470,6 +470,10 @@ All settings come from environment variables (see [`.env.example`](.env.example)
 | `SHADOW_MODE` | `false` | Review without posting |
 | `QUEUE_DB_PATH` | — | SQLite queue location |
 | `MAX_CONCURRENT_REVIEWS` / `MAX_QUEUE_CAPACITY` | `2` / `100` (compose) | Back-pressure limits |
+| `REVIEW_QUEUE_SLA_SECONDS` | `300` | Queue-age threshold for the `QUEUE_LATENCY` alert and `ReviewQueueLatency` rule |
+| `REVIEW_BACKUP_MARKER_FILE` | — (compose monitoring: `/data/backups/last-offhost-backup`) | Marker written by `scripts/backup_offhost.sh`; exported as `review_last_offhost_backup_timestamp_seconds` |
+| `REVIEW_METRICS_TOKEN_FILE` / `REVIEW_ALERTMANAGER_CONFIG` | — / `deploy/monitoring/alertmanager.yml` | `docker-compose.monitoring.yml` only: operator token file for the Prometheus scrape, and Alertmanager routing |
+| `BACKUP_AGE_RECIPIENT` / `BACKUP_OFFHOST_COMMAND` | — | `scripts/backup_offhost.sh`: age public key, and upload command with `{file}`/`{name}` |
 | `RAG_ENABLED` / `RAG_EMBEDDER` | `false` / `hashing` | Opt-in semantic context (`hashing`, `gemini`, `sentence-transformers`) |
 | `RAG_REPO_ROOTS` | — | Extra repos for cross-repo context |
 | `BOT_ALLOWED_ASSOCIATIONS` | `OWNER,MEMBER,COLLABORATOR` | Who can run cost-bearing commands |

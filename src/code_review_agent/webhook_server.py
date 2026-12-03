@@ -29,6 +29,7 @@ from fastapi.responses import (
     FileResponse,
     HTMLResponse,
     JSONResponse,
+    PlainTextResponse,
     StreamingResponse,
 )
 from fastapi.staticfiles import StaticFiles
@@ -317,6 +318,31 @@ def get_jobs_metrics():
 
 @app.get("/metrics")
 def operational_metrics():
+    return _collect_operational_metrics()
+
+
+@app.get("/api/metrics/prometheus", response_class=PlainTextResponse)
+def prometheus_metrics():
+    """The same operator metrics as ``/metrics`` in Prometheus text format.
+
+    Lives under ``/api/`` so the gateway requires the operator token; tenant
+    tokens are refused because the path is not in ``TENANT_ROUTES``.
+    """
+    from code_review_agent.observability.prometheus import (
+        CONTENT_TYPE,
+        read_backup_marker,
+        render_prometheus,
+    )
+
+    text = render_prometheus(
+        _collect_operational_metrics(),
+        queue_sla_seconds=float(os.getenv("REVIEW_QUEUE_SLA_SECONDS", "300")),
+        last_offhost_backup=read_backup_marker(os.getenv("REVIEW_BACKUP_MARKER_FILE", "")),
+    )
+    return PlainTextResponse(text, media_type=CONTENT_TYPE)
+
+
+def _collect_operational_metrics() -> dict[str, Any]:
     import time
 
     conn = queue._get_connection()

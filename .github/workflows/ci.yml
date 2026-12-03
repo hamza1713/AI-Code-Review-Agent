@@ -60,6 +60,11 @@ jobs:
       - run: uv run ruff check src tests scripts
       - name: Type checked package
         run: uv run mypy --ignore-missing-imports src/code_review_agent
+      - name: Alert rule unit tests (promtool)
+        run: >
+          docker run --rm -v "$PWD/deploy/monitoring:/m:ro" --entrypoint promtool
+          prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+          test rules /m/alerts.test.yml
       - run: uv export --locked --no-dev --no-emit-project --format requirements-txt --output-file audit-requirements.txt
       - run: uv run pip-audit --strict --no-deps --disable-pip -r audit-requirements.txt --format=json --output=python-audit.json
       - run: mkdir -p evidence && cp python-audit.json evidence/
