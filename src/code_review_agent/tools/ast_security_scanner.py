@@ -196,6 +196,81 @@ def evaluate_ast_constant(node: ast.AST, env: dict[str, Any]) -> Any | None:
     return None
 
 
+# ── Web sink helpers (SEC-XSS-001, SEC-SQLI-003) ─────────────────────────────
+# Callables whose first argument is sent to the browser as HTML.
+_HTML_SINKS = {
+    "HTMLResponse",
+    "HttpResponse",
+    "Markup",
+    "mark_safe",
+    "render_template_string",
+}
+# Wrapping a value in one of these makes it safe to interpolate.
+_SAFE_WRAPPERS = ("escape", "quote", "clean", "sanitize", "int", "float", "len")
+_SQL_FRAGMENT_TARGET = re.compile(r"cond|where|clause|filter|query|sql|predicate", re.I)
+_SQL_CLAUSE_TEXT = re.compile(
+    r"^\s*(?:and|or)\s|^\s*(?:where|order\s+by|group\s+by|having|limit)\b|\b(?:and|or)\s*$",
+    re.I,
+)
+
+
+def _is_safe_value(node: ast.AST, get_func_name) -> bool:
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, ast.Call):
+        name = get_func_name(node.func).rsplit(".", 1)[-1].lower()
+        return name.endswith(_SAFE_WRAPPERS)
+    return False
+
+
+def _has_unescaped_interpolation(node: ast.AST, get_func_name) -> bool:
+    """f-string or `+` concatenation that inserts a value without escaping it."""
+    if isinstance(node, ast.JoinedStr):
+        return any(
+            isinstance(part, ast.FormattedValue)
+            and not _is_safe_value(part.value, get_func_name)
+            for part in node.values
+        )
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        operands = _flatten_add(node)
+        has_text = any(
+            isinstance(op, ast.Constant) and isinstance(op.value, str) for op in operands
+        )
+        return has_text and any(not _is_safe_value(op, get_func_name) for op in operands)
+    return False
+
+
+def _flatten_add(node: ast.AST) -> list[ast.AST]:
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _flatten_add(node.left) + _flatten_add(node.right)
+    return [node]
+
+
+def _concat_clause_with_dynamic(node: ast.AST) -> bool:
+    """`" and " + value` or f" and {value}": SQL clause text joined to a runtime value."""
+    if isinstance(node, ast.JoinedStr):
+        text = "".join(
+            p.value for p in node.values if isinstance(p, ast.Constant) and isinstance(p.value, str)
+        )
+        values = [p for p in node.values if isinstance(p, ast.FormattedValue)]
+        return bool(_SQL_CLAUSE_TEXT.search(text)) and any(
+            not _is_safe_value(p.value, ASTSecurityScanner._get_func_name) for p in values
+        )
+    operands = _flatten_add(node)
+    clause = any(
+        isinstance(op, ast.Constant)
+        and isinstance(op.value, str)
+        and _SQL_CLAUSE_TEXT.search(op.value)
+        for op in operands
+    )
+    dynamic = any(
+        isinstance(op, ast.Call | ast.Subscript | ast.Attribute | ast.Name | ast.JoinedStr)
+        and not _is_safe_value(op, ASTSecurityScanner._get_func_name)
+        for op in operands
+    )
+    return clause and dynamic and len(operands) > 1
+
+
 class ASTSecurityScanner:
     """
     Performs AST constant folding and cross-statement variable indirection analysis
@@ -219,11 +294,15 @@ class ASTSecurityScanner:
 
         findings: list[SastFinding] = []
 
+        from code_review_agent.tools.bandit_runner import is_test_file
+
         for file_diff in py_files:
             file_path = file_diff.target_file
 
             # ── Check for breaking API signature changes in function defs ──
-            for hunk in file_diff.hunks:
+            # Test modules have no callers to break: pytest injects test
+            # parameters and fixtures by name (real-PR false positive on pytest).
+            for hunk in [] if is_test_file(file_path) else file_diff.hunks:
                 deleted_defs = []
                 added_defs = []
                 curr_target_line = hunk.new_start
@@ -1184,6 +1263,129 @@ class ASTSecurityScanner:
             )
         )
 
+        # Web dataflow sinks missed on real PRs (pathlib joins, HTML, SQL fragments)
+        findings.extend(
+            cls._check_web_sinks(
+                tree, file_path, clean_lines, line_no_mapping, added_lines_map
+            )
+        )
+
+        return findings
+
+    @classmethod
+    def _check_web_sinks(
+        cls,
+        tree: ast.AST,
+        file_path: str,
+        clean_lines: list[str],
+        line_no_mapping: dict[int, int],
+        added_lines_map: dict[int, str],
+    ) -> list[SastFinding]:
+        """Three narrow, high-signal sinks found missing on a 20-PR real benchmark.
+
+        SEC-PATH-002  pathlib join with a client- or file-supplied name:
+                      `tmp_dir / upload.filename`, `path / attrs._filename`
+        SEC-XSS-001   f-string / concatenation rendered as HTML without escaping:
+                      `HTMLResponse(f"<p>{msg}</p>")`
+        SEC-SQLI-003  SQL clause fragment built from a dynamic value:
+                      `conditions += " and " + args.get("filter")`
+        """
+        findings: list[SastFinding] = []
+        seen: set[tuple[str, int]] = set()
+
+        def emit(node, rule, cwe, name, description, severity, fix):
+            line = line_no_mapping.get(node.lineno, node.lineno)
+            if line not in added_lines_map or (rule, line) in seen:
+                return
+            seen.add((rule, line))
+            snippet = (
+                clean_lines[node.lineno - 1] if 0 < node.lineno <= len(clean_lines) else ""
+            )
+            findings.append(
+                SastFinding(
+                    rule_id=rule,
+                    cwe=cwe,
+                    category="SECURITY",
+                    name=name,
+                    description=description,
+                    severity=severity,
+                    file_path=file_path,
+                    line_number=line,
+                    snippet=snippet.strip(),
+                    fix_recommendation=fix,
+                    analyzer_source="ast",
+                )
+            )
+
+        for node in ast.walk(tree):
+            # SEC-PATH-002: <path> / <something>.filename  (no basename/secure_filename)
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+                right = node.right
+                if isinstance(right, ast.Attribute) and right.attr.lower().lstrip("_").endswith(
+                    "filename"
+                ):
+                    emit(
+                        node,
+                        "SEC-PATH-002",
+                        "CWE-22",
+                        "Path Traversal via Untrusted File Name",
+                        f"Path joined with '{cls._node_to_str(right)}', a name supplied by the client or "
+                        "stored in input data. '../x' or an absolute path escapes the target directory.",
+                        "HIGH",
+                        "Keep only the final component (Path(name).name or werkzeug.utils.secure_filename) "
+                        "and reject '', '.', '..'; or check the resolved path is_relative_to the base.",
+                    )
+
+            if not isinstance(node, ast.Call):
+                continue
+            func_name = cls._get_func_name(node.func)
+            short = func_name.rsplit(".", 1)[-1]
+
+            # SEC-XSS-001: HTML built from an unescaped f-string or concatenation
+            if short in _HTML_SINKS and node.args:
+                content = node.args[0]
+                if _has_unescaped_interpolation(content, cls._get_func_name):
+                    emit(
+                        node,
+                        "SEC-XSS-001",
+                        "CWE-79",
+                        "Cross-Site Scripting: Unescaped HTML Interpolation",
+                        f"{short}() renders an f-string or concatenation whose values are not "
+                        "HTML-escaped; process output, user input or error text can inject markup.",
+                        "HIGH",
+                        "Escape each interpolated value with html.escape()/markupsafe.escape(), "
+                        "or render a template with autoescaping.",
+                    )
+
+        # SEC-SQLI-003: `<sql-ish var> (+)= "<clause>" + <dynamic>`
+        for node in ast.walk(tree):
+            target: ast.expr
+            value: ast.expr
+            if isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Add):
+                target, value = node.target, node.value
+            elif (
+                isinstance(node, ast.Assign)
+                and len(node.targets) == 1
+                and isinstance(node.value, ast.BinOp)
+            ):
+                target, value = node.targets[0], node.value
+            else:
+                continue
+            target_name = cls._node_to_str(target)
+            if not _SQL_FRAGMENT_TARGET.search(target_name or ""):
+                continue
+            if _concat_clause_with_dynamic(value):
+                emit(
+                    node,
+                    "SEC-SQLI-003",
+                    "CWE-89",
+                    "SQL Injection via Dynamic Query Fragment",
+                    f"'{target_name}' gains an SQL clause built by concatenating a dynamic value; "
+                    "whatever reaches it becomes part of the executed query.",
+                    "HIGH",
+                    "Build the condition from an allow-list of columns and pass values as bound "
+                    "query parameters instead of concatenating them.",
+                )
         return findings
 
     @classmethod

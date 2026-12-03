@@ -124,6 +124,13 @@ def apply_finding_policy(
             reasons.append("UNANCHORED_LOCATION")
         if is_llm_nitpick(finding):
             reasons.append("LLM_ADVISORY_ONLY")
+        if (finding.analyzer_source or "") == "llm-crew":
+            # A model-only claim is posted only after the verifier agreed with it.
+            consensus = finding.evidence_provenance.get("consensus")
+            if consensus == "ADVERSARIAL_DIVERGENCE":
+                reasons.append("REFUTED_BY_VERIFIER")
+            elif consensus == "UNVERIFIED":
+                reasons.append("UNVERIFIED_MODEL_FINDING")
         if not response.analysis_complete:
             reasons.append("INCOMPLETE_ANALYSIS")
         if suppressed_fingerprints and finding.fingerprint in suppressed_fingerprints:

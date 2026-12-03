@@ -814,6 +814,31 @@ class PRCodeReviewFlow:
                     self.state.analyzer_status["coverage"] = "TRUNCATED"
                     pr_diff_for_crew += f"\n\n... [{len(ranked_chunks) - 3} lower-risk diff segments omitted from agent prompt] ..."
 
+        # Whole changed functions from the verified head, so the models can follow
+        # a value past the 3-line hunk context. It is PR source, so it goes inside
+        # the same untrusted envelope as the diff, with Trojan Source characters removed.
+        try:
+            from code_review_agent.context_engine.changed_functions import (
+                build_changed_function_context,
+            )
+            from code_review_agent.security.trojan_source import _TROJAN_REGEX
+
+            function_context = build_changed_function_context(
+                self.state.pr_content or "",
+                {
+                    f.path: f.text
+                    for f in getattr(self.state.input_snapshot, "files", None) or []
+                },
+            )
+            if function_context:
+                pr_diff_for_crew = (
+                    f"{pr_diff_for_crew or ''}\n\n{_TROJAN_REGEX.sub('', function_context)}"
+                )
+                self.state.analyzer_status["function_context"] = "COMPLETED"
+        except Exception as context_error:  # context is an aid, never a gate
+            logger.warning(f"Changed-function context unavailable: {context_error}")
+            self.state.analyzer_status["function_context"] = "SKIPPED_ERROR"
+
         try:
             code_review_crew = CodeReviewCrew(repo_root=self.state.repo_root).crew()
             wrapped_diff, canary_token = CanaryPromptProtector.wrap_untrusted_diff(
@@ -1097,6 +1122,17 @@ class PRCodeReviewFlow:
             reconciled_verdict = reconciled.verdict
             from code_review_agent.models import SastFinding
 
+            # Reconciliation rebuilds findings; keep the per-location evidence the
+            # crew parser attached (why, suggestion, anchor) instead of dropping it.
+            carried: dict[tuple[str, int], dict] = {}
+            for original in list(self.state.sast_findings) + list(crew_sast_findings):
+                for key in ("why", "suggestion_code", "anchor"):
+                    value = original.evidence_provenance.get(key)
+                    if value:
+                        carried.setdefault(
+                            (original.file_path, original.line_number), {}
+                        ).setdefault(key, value)
+
             self.state.findings = [
                 SastFinding(
                     rule_id=f.rule_id,
@@ -1112,7 +1148,10 @@ class PRCodeReviewFlow:
                     analyzer_source=",".join(f.sources),
                     blocking=f.blocking or f.severity in {"HIGH", "CRITICAL"},
                     evidence_grade="HEURISTIC",
-                    evidence_provenance={"sources": f.sources},
+                    evidence_provenance={
+                        "sources": f.sources,
+                        **carried.get((f.file, f.line), {}),
+                    },
                 )
                 for f in reconciled.findings
             ]
@@ -1128,10 +1167,19 @@ class PRCodeReviewFlow:
             self.state.analysis_complete = False
             self.state.analyzer_status["synthesis"] = "FAILED"
 
-        # ── Optional Cross-Model Adversarial Verifier (opt-in) ─────────────
+        # ── Adversarial Verifier for model-only findings (on by default) ────
+        # Deterministic evidence is never put to a model vote; only findings
+        # that no scanner corroborates are challenged before they can be posted.
         self.state.analyzer_status["adversarial_verifier"] = "SKIPPED_DISABLED"
         self.state.ai_threat_audit = None
-        if os.getenv("REVIEW_ENABLE_ADVERSARIAL_VERIFIER", "false").lower() == "true":
+        model_only = [
+            f for f in self.state.findings if (f.analyzer_source or "") == "llm-crew"
+        ]
+        if os.getenv("REVIEW_ENABLE_ADVERSARIAL_VERIFIER", "true").lower() != "true":
+            pass
+        elif not model_only:
+            self.state.analyzer_status["adversarial_verifier"] = "SKIPPED_NO_MODEL_FINDINGS"
+        else:
             try:
                 from code_review_agent.config import get_model_name
                 from code_review_agent.crews.code_review_crew.adversarial_verifier import (
@@ -1139,10 +1187,16 @@ class PRCodeReviewFlow:
                 )
 
                 verifier = AdversarialVerifier()
-                self.state.findings = verifier.verify_findings(
+                verifier.verify_findings(
                     self.state.pr_content or "",
-                    self.state.findings,
+                    model_only,
+                    sources={
+                        f.path: f.text
+                        for f in getattr(self.state.input_snapshot, "files", None) or []
+                    },
                 )
+                if verifier.last_error:
+                    raise RuntimeError(verifier.last_error)
                 high_crit = [
                     f
                     for f in self.state.findings
