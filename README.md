@@ -266,7 +266,9 @@ All settings are environment variables, read at call time. [`.env.example`](.env
 | `GITHUB_TOKEN` · `GITHUB_WEBHOOK_SECRET` · `BOT_GITHUB_LOGIN` | — | Fetch PRs, verify webhooks, identify the bot. GitLab and Bitbucket equivalents exist |
 | `REVIEW_ENABLE_POSTING` | `false` | Allow advisory PR comments |
 | `REVIEW_ENABLE_REMEDIATION` · `REVIEW_ENABLE_EXPERIMENTAL_TESTS` | `false` | Disabled by design in production |
-| `REVIEW_ENABLE_ADVERSARIAL_VERIFIER` · `REVIEW_ENABLE_TICKET_COMPLIANCE` | `false` | Optional reasoning stages |
+| `REVIEW_ENABLE_ADVERSARIAL_VERIFIER` | `true` | Challenge model-only findings; only ones the verifier agrees with are posted. Scanner findings are never put to a model vote |
+| `SECONDARY_REVIEW_MODEL` · `SECURITY_REVIEW_MODEL` | — | Optional critic model for the verifier, and an optional stronger model for the security stage (backed up by `LLM_MODEL` on the same provider). Both need data-policy approval in production |
+| `REVIEW_ENABLE_TICKET_COMPLIANCE` | `false` | Optional ticket acceptance-criteria stage |
 | `REVIEW_MULTI_TENANT` · `REVIEW_TENANT_TOKENS` | `false` · — | Credential-bound tenants for the job queue (`tenant:sha256(token)`) |
 | `SHADOW_MODE` | `false` | Run full reviews without posting |
 | `QUEUE_DB_PATH` · `MAX_CONCURRENT_REVIEWS` · `MAX_QUEUE_CAPACITY` | — · `2` · `100` | Queue location and back-pressure |

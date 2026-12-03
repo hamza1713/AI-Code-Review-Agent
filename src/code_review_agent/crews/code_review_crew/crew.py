@@ -101,10 +101,39 @@ def ground_synthesis_comments(
     return summary.model_copy(update={"inline_comments": kept})
 
 
+def get_security_review_model() -> str:
+    """Optional stronger model for the security stage only (SECURITY_REVIEW_MODEL)."""
+    import os
+
+    return os.getenv("SECURITY_REVIEW_MODEL", "").strip()
+
+
+def _security_stage_llm(default_llm: LLMProvider) -> LLMProvider:
+    """The security model, backed by the normal review model when it shares a provider.
+
+    An explicitly named model never falls back on its own; here the regular review
+    LLM (itself with its configured fallback) absorbs an overloaded security model
+    so the stronger model can never make a review fail outright.
+    """
+    from code_review_agent.llm_factory import FallbackProviderLLM, ProviderLLM
+
+    model = get_security_review_model()
+    strong = LLMFactory.create_llm(model_name=model)
+    if (
+        isinstance(strong, ProviderLLM)
+        and isinstance(default_llm, ProviderLLM)
+        and LLMFactory.resolve_provider(model)
+        == LLMFactory.resolve_provider(default_llm.model)
+    ):
+        return FallbackProviderLLM(strong, default_llm)
+    return strong
+
+
 class CodeReviewCrew:
     def __init__(self, repo_root: str | None = None):
         self.repo_root = repo_root
         self._llm: LLMProvider | None = None
+        self._security_llm: LLMProvider | None = None
         self._llm_lock = threading.Lock()
         config = Path(__file__).parent / "config"
         self.agents_config = yaml.safe_load(
@@ -114,11 +143,15 @@ class CodeReviewCrew:
             (config / "tasks.yaml").read_text(encoding="utf-8")
         )
 
-    def _get_llm(self) -> LLMProvider:
+    def _get_llm(self, stage: str | None = None) -> LLMProvider:
         with self._llm_lock:
             if self._llm is None:
                 self._llm = LLMFactory.create_llm()
-            return self._llm
+            if stage != "review_security" or not get_security_review_model():
+                return self._llm
+            if self._security_llm is None:
+                self._security_llm = _security_stage_llm(self._llm)
+            return self._security_llm
 
     def _get_agent_tools(self, name: str, fallback_tools: list | None = None):
         cfg = self.agents_config[name]
@@ -235,7 +268,7 @@ class CodeReviewCrew:
         last_response: LLMResponse | None = None
 
         while True:
-            response = self._get_llm().call_response(
+            response = self._get_llm(name).call_response(
                 LLMRequest(messages=messages)
             )
             last_response = response
@@ -337,7 +370,7 @@ class CodeReviewCrew:
                     },
                 ]
                 try:
-                    retry_response = self._get_llm().call_response(
+                    retry_response = self._get_llm(name).call_response(
                         LLMRequest(messages=repair_messages)
                     )
                 except StopIteration:

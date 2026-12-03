@@ -347,6 +347,8 @@ def test_opt_in_flags_adversarial_verifier_and_ticket_compliance(monkeypatch):
         line_number=1,
         snippet="x = 1",
         fix_recommendation="Fix it",
+        # The verifier only challenges model-only findings; scanner evidence is never put to a vote.
+        analyzer_source="llm-crew",
     )
     flow_optin.state.sast_findings = [fake_finding]
     verified_finding = fake_finding.model_copy(
@@ -356,9 +358,15 @@ def test_opt_in_flags_adversarial_verifier_and_ticket_compliance(monkeypatch):
             }
         }
     )
+    def agree(raw_diff, findings, **kwargs):
+        # The real verifier annotates the findings it is given in place.
+        for finding in findings:
+            finding.evidence_provenance.update(verified_finding.evidence_provenance)
+        return findings
+
     with patch(
         "code_review_agent.crews.code_review_crew.adversarial_verifier.AdversarialVerifier.verify_findings",
-        return_value=[verified_finding],
+        side_effect=agree,
     ):
         flow_optin.make_final_decision()
 

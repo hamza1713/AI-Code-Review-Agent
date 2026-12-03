@@ -219,11 +219,15 @@ class ASTSecurityScanner:
 
         findings: list[SastFinding] = []
 
+        from code_review_agent.tools.bandit_runner import is_test_file
+
         for file_diff in py_files:
             file_path = file_diff.target_file
 
             # ── Check for breaking API signature changes in function defs ──
-            for hunk in file_diff.hunks:
+            # Test modules have no callers to break: pytest injects test
+            # parameters and fixtures by name (real-PR false positive on pytest).
+            for hunk in [] if is_test_file(file_path) else file_diff.hunks:
                 deleted_defs = []
                 added_defs = []
                 curr_target_line = hunk.new_start

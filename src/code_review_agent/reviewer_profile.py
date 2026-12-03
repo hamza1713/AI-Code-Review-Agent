@@ -80,6 +80,12 @@ def build_profile(
             ),
             "review_pipeline": "fixed-stages-v1",
             "scanner_settings": "full-source-isolated-v1",
+            # Output-affecting when set; omitted otherwise so existing profile IDs hold.
+            **(
+                {"security_review_model": os.getenv("SECURITY_REVIEW_MODEL", "").strip()}
+                if os.getenv("SECURITY_REVIEW_MODEL", "").strip()
+                else {}
+            ),
         },
     )
 
