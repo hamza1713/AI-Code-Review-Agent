@@ -1,0 +1,114 @@
+# promtool test rules deploy/monitoring/alerts.test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: healthy service fires nothing
+    interval: 1m
+    input_series:
+      - series: 'up{job="review"}'
+        values: '1x60'
+      - series: review_database_accessible
+        values: '1x60'
+      - series: review_worker_running
+        values: '1x60'
+      - series: review_publication_reconciliation_required
+        values: '0x60'
+      - series: review_queue_oldest_age_seconds
+        values: '10x60'
+      - series: review_queue_sla_seconds
+        values: '300x60'
+      - series: 'review_jobs{status="failed"}'
+        values: '2x60'
+      - series: review_reaction_poll_lag_seconds
+        values: '60x60'
+      - series: review_last_offhost_backup_timestamp_seconds
+        values: '0x60'
+    alert_rule_test:
+      - {eval_time: 45m, alertname: ReviewMetricsUnavailable, exp_alerts: []}
+      - {eval_time: 45m, alertname: ReviewDatabaseUnavailable, exp_alerts: []}
+      - {eval_time: 45m, alertname: ReviewWorkerStopped, exp_alerts: []}
+      - {eval_time: 45m, alertname: ReviewPublicationUncertain, exp_alerts: []}
+      - {eval_time: 45m, alertname: ReviewQueueLatency, exp_alerts: []}
+      - {eval_time: 45m, alertname: ReviewFailedJobsIncreased, exp_alerts: []}
+      - {eval_time: 45m, alertname: ReviewReactionPollLag, exp_alerts: []}
+      # promtool time() starts at 0, so a marker of 0 is fresh here.
+      - {eval_time: 45m, alertname: ReviewOffhostBackupMissing, exp_alerts: []}
+
+  - name: failures fire their alerts
+    interval: 1m
+    input_series:
+      - series: 'up{job="review"}'
+        values: '1 1 0x20'
+      - series: review_database_accessible
+        values: '1 0x20'
+      - series: review_worker_running
+        values: '1 0x20'
+      - series: review_publication_reconciliation_required
+        values: '0 1x20'
+      - series: review_queue_oldest_age_seconds
+        values: '10 400x20'
+      - series: review_queue_sla_seconds
+        values: '300x21'
+      - series: 'review_jobs{status="failed"}'
+        values: '0 0 3x20'
+      - series: review_reaction_poll_lag_seconds
+        values: '60 1000x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ReviewMetricsUnavailable
+        exp_alerts:
+          - exp_labels: {severity: critical, job: review}
+            exp_annotations:
+              summary: Review service metrics cannot be scraped (service down, auth or database failure).
+      - eval_time: 10m
+        alertname: ReviewWorkerStopped
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: The background review worker is not running.
+      - eval_time: 10m
+        alertname: ReviewDatabaseUnavailable
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Queue database is not accessible. Stop admission and preserve the database and WAL.
+      - eval_time: 10m
+        alertname: ReviewPublicationUncertain
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "1 provider write(s) need reconciliation. Never blindly retry; see OPERATIONS.md."
+      - eval_time: 10m
+        alertname: ReviewQueueLatency
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Oldest queued review is older than REVIEW_QUEUE_SLA_SECONDS.
+      - eval_time: 10m
+        alertname: ReviewFailedJobsIncreased
+        exp_alerts:
+          - exp_labels: {severity: warning, status: failed}
+            exp_annotations:
+              summary: New failed review jobs in the last hour need triage.
+      - eval_time: 15m
+        alertname: ReviewReactionPollLag
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Reaction feedback polling is more than 15 minutes behind.
+
+  - name: missing off-host backup fires
+    interval: 1m
+    input_series:
+      - series: 'up{job="review"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ReviewOffhostBackupMissing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: No confirmed encrypted off-host backup in the last 26 hours (scripts/backup_offhost.sh).

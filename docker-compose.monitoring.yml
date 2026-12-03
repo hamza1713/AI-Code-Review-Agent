@@ -1,0 +1,50 @@
+# Optional monitoring stack. Use together with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
+# Prometheus and Alertmanager stay on the internal compose network; no ports are published.
+# Check them from the host with, for example:
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml exec prometheus wget -qO- localhost:9090/api/v1/alerts
+services:
+  web:
+    environment:
+      REVIEW_BACKUP_MARKER_FILE: /data/backups/last-offhost-backup
+      REVIEW_QUEUE_SLA_SECONDS: ${REVIEW_QUEUE_SLA_SECONDS:-300}
+
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    restart: unless-stopped
+    read_only: true
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ${REVIEW_METRICS_TOKEN_FILE:?Set a file holding the operator token for the metrics scrape}:/etc/prometheus/review-token:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      web:
+        condition: service_healthy
+    mem_limit: 1g
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    restart: unless-stopped
+    read_only: true
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ${REVIEW_ALERTMANAGER_CONFIG:-./deploy/monitoring/alertmanager.yml}:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    mem_limit: 256m
+
+volumes:
+  prometheus_data:
+  alertmanager_data:

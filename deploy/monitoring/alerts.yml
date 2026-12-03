@@ -1,0 +1,63 @@
+# Alert rules for the thresholds in docs/OPERATIONS.md ("Monitoring").
+# Tested by deploy/monitoring/alerts.test.yml (promtool test rules) in CI.
+# Host disk and container OOM alerts need node-exporter/cAdvisor and are left to the host.
+groups:
+  - name: review-service
+    rules:
+      - alert: ReviewMetricsUnavailable
+        # The scrape queries the database, so readiness/database failure also lands here.
+        expr: up{job="review"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: Review service metrics cannot be scraped (service down, auth or database failure).
+
+      - alert: ReviewDatabaseUnavailable
+        expr: review_database_accessible == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Queue database is not accessible. Stop admission and preserve the database and WAL.
+
+      - alert: ReviewWorkerStopped
+        expr: review_worker_running == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: The background review worker is not running.
+
+      - alert: ReviewPublicationUncertain
+        expr: review_publication_reconciliation_required > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} provider write(s) need reconciliation. Never blindly retry; see OPERATIONS.md."
+
+      - alert: ReviewQueueLatency
+        expr: review_queue_oldest_age_seconds > on() group_left() review_queue_sla_seconds
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Oldest queued review is older than REVIEW_QUEUE_SLA_SECONDS.
+
+      - alert: ReviewFailedJobsIncreased
+        expr: delta(review_jobs{status="failed"}[1h]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: New failed review jobs in the last hour need triage.
+
+      - alert: ReviewReactionPollLag
+        expr: review_reaction_poll_lag_seconds > 900
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: Reaction feedback polling is more than 15 minutes behind.
+
+      - alert: ReviewOffhostBackupMissing
+        # 26 h gives a daily backup job two hours of slack.
+        expr: >
+          absent(review_last_offhost_backup_timestamp_seconds)
+          or (time() - review_last_offhost_backup_timestamp_seconds) > 93600
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: No confirmed encrypted off-host backup in the last 26 hours (scripts/backup_offhost.sh).
