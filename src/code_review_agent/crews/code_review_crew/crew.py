@@ -68,6 +68,39 @@ class ReviewResult:
 T = TypeVar("T", bound=BaseModel)
 
 
+def ground_synthesis_comments(
+    summary: SummarizedFindingsJSON, upstream: list
+) -> SummarizedFindingsJSON:
+    """Keep only synthesis comments that a specialist stage actually produced.
+
+    Synthesis may select, order and deduplicate specialist comments, but it may
+    not invent a finding. A comment is grounded when a specialist reported a
+    comment at the same file and line; the specialist's own wording is kept, so
+    synthesis cannot change the evidence. Ungrounded comments are dropped and
+    logged. Comparing the full text would reject almost every real model
+    response, because a second model call rarely reproduces prose verbatim.
+    """
+    by_location: dict[tuple, list] = {}
+    for comment in upstream:
+        by_location.setdefault((comment.path, comment.line), []).append(comment)
+    kept, seen, dropped = [], set(), 0
+    for comment in summary.inline_comments:
+        location = (comment.path, comment.line)
+        if location not in by_location:
+            dropped += 1
+            continue
+        if location not in seen:
+            seen.add(location)
+            kept.extend(by_location[location])
+    if dropped:
+        from code_review_agent.config import logger
+
+        logger.warning(
+            f"Synthesis dropped {dropped} comment(s) with no specialist evidence at that location."
+        )
+    return summary.model_copy(update={"inline_comments": kept})
+
+
 class CodeReviewCrew:
     def __init__(self, repo_root: str | None = None):
         self.repo_root = repo_root
@@ -348,17 +381,9 @@ class CodeReviewCrew:
             SummarizedFindingsJSON,
             {"quality": quality.model_dump(), "security": security.model_dump()},
         )
-        # Synthesis may organize upstream comments but cannot invent their identities.
-        allowed = {
-            (c.path, c.line, c.severity, c.comment_body, c.why, c.suggestion_code)
-            for c in quality.inline_suggestions + security.inline_security_comments
-        }
-        if any(
-            (c.path, c.line, c.severity, c.comment_body, c.why, c.suggestion_code)
-            not in allowed
-            for c in summary.inline_comments
-        ):
-            raise ValueError("Synthesis introduced an unsupported finding")
+        summary = ground_synthesis_comments(
+            summary, quality.inline_suggestions + security.inline_security_comments
+        )
         if not 0 <= summary.confidence <= 100:
             raise ValueError("Invalid synthesis confidence")
         return ReviewResult(

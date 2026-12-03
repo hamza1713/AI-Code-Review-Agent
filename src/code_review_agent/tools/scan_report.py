@@ -71,11 +71,19 @@ def run_scanners(
                 found = scan_full_source(snapshot, name)
             else:
                 scanner_obj: Any = scanner
-                found = (
-                    scanner_obj.scan_diff(raw_diff, strict=True)
-                    if hasattr(scanner_obj, "is_available")
-                    else scanner_obj.scan_diff(raw_diff)
-                )
+                if name == "supply_chain":
+                    # Full verified files let manifests be read in their real context.
+                    found = scanner_obj.scan_diff(
+                        raw_diff,
+                        strict=True,
+                        sources={f.path: f.text for f in snapshot.files},
+                    )
+                else:
+                    found = (
+                        scanner_obj.scan_diff(raw_diff, strict=True)
+                        if hasattr(scanner_obj, "is_available")
+                        else scanner_obj.scan_diff(raw_diff)
+                    )
             if name == "ruff" and found and not isinstance(found[0], SastFinding):
                 added = {
                     (file.target_file, line): content

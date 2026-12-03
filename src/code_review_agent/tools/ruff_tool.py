@@ -31,6 +31,23 @@ class RuffLintFinding(BaseModel):
     fix_applicability: str | None = None
 
 
+# The reviewer lints other people's code, so it must not impose a style guide.
+# Ruff's built-in defaults grew to include opinionated families (PYI, DTZ, YTT,
+# import sorting, ...), which produced most of the noise on real PRs. These are
+# the long-standing "bugs only" CI rules: syntax errors (E9), invalid comparisons
+# (F63), misplaced statements (F7) and undefined names (F82), plus unused imports
+# (F401) when the whole module is available.
+REVIEW_RULES_FULL_SOURCE = "E9,F63,F7,F82,F401"
+# Diff-only reconstructions lack the rest of the module, so undefined-name and
+# unused-import checks would fire on every name defined or used elsewhere.
+REVIEW_RULES_PARTIAL = "E9,F63,F7"
+
+
+def review_rule_args(full_source: bool) -> list[str]:
+    rules = REVIEW_RULES_FULL_SOURCE if full_source else REVIEW_RULES_PARTIAL
+    return ["--isolated", "--no-cache", "--select", rules]
+
+
 class RuffRunner:
     """Wrapper around Ruff CLI for fast Python linting."""
 
@@ -106,13 +123,14 @@ class RuffRunner:
 
             # Run Ruff
             cmd = (
-                ["ruff", "check", "--output-format=json", str(tmp_path)]
+                ["ruff", "check", *review_rule_args(False), "--output-format=json", str(tmp_path)]
                 if shutil.which("ruff")
                 else [
                     sys.executable,
                     "-m",
                     "ruff",
                     "check",
+                    *review_rule_args(False),
                     "--output-format=json",
                     str(tmp_path),
                 ]
@@ -147,13 +165,14 @@ class RuffRunner:
             return []
 
         cmd = (
-            ["ruff", "check", "--output-format=json", str(target)]
+            ["ruff", "check", *review_rule_args(True), "--output-format=json", str(target)]
             if shutil.which("ruff")
             else [
                 sys.executable,
                 "-m",
                 "ruff",
                 "check",
+                *review_rule_args(True),
                 "--output-format=json",
                 str(target),
             ]

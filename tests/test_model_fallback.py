@@ -62,13 +62,55 @@ def test_overloaded_primary_uses_fallback(monkeypatch):
         return httpx.Response(200, json=OK)
 
     install(monkeypatch, respond)
+    delays = []
+    monkeypatch.setattr("code_review_agent.llm_factory.time.sleep", delays.append)
     llm = LLMFactory.create_llm()
     assert isinstance(llm, FallbackProviderLLM) and isinstance(llm, ProviderLLM)
     assert llm.model == PRIMARY
     response = llm.call_response("review")
     assert response.model == FALLBACK
-    # The primary keeps its own single retry before the fallback is tried.
-    assert calls == ["gemini-3.8-flash", "gemini-3.8-flash", "gemini-3.5-flash"]
+    # The primary keeps its own retries (LLM_MAX_RETRIES, default 2) before the fallback.
+    assert calls == ["gemini-3.8-flash"] * 3 + ["gemini-3.5-flash"]
+    assert delays == [1.0, 2.0]
+
+
+@pytest.mark.parametrize(
+    "value, expected", [(None, 2), ("0", 0), ("4", 4), ("99", 5), ("-1", 0), ("x", 2)]
+)
+def test_max_retries_setting(monkeypatch, value, expected):
+    from code_review_agent.llm_factory import _max_retries
+
+    if value is None:
+        monkeypatch.delenv("LLM_MAX_RETRIES", raising=False)
+    else:
+        monkeypatch.setenv("LLM_MAX_RETRIES", value)
+    assert _max_retries() == expected
+
+
+@pytest.mark.parametrize(
+    "retry_after, attempt, expected",
+    [(None, 0, 1.0), (None, 1, 2.0), (None, 5, 8.0), ("3", 0, 3.0), ("600", 0, 8.0), ("soon", 1, 2.0), ("-4", 0, 0.0)],
+)
+def test_retry_delay_honours_retry_after_and_backs_off(retry_after, attempt, expected):
+    from code_review_agent.llm_factory import _retry_delay
+
+    assert _retry_delay(retry_after, attempt) == expected
+
+
+def test_zero_retries_fails_over_immediately(monkeypatch):
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", FALLBACK)
+    monkeypatch.setenv("LLM_MAX_RETRIES", "0")
+    calls = []
+
+    def respond(request):
+        calls.append(model_of(request))
+        if model_of(request) == "gemini-3.8-flash":
+            return httpx.Response(429, json={})
+        return httpx.Response(200, json=OK)
+
+    install(monkeypatch, respond)
+    assert LLMFactory.create_llm().call_response("review").model == FALLBACK
+    assert calls == ["gemini-3.8-flash", "gemini-3.5-flash"]
 
 
 def test_connection_failure_uses_fallback(monkeypatch):

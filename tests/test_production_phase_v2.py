@@ -154,8 +154,45 @@ def test_synthesis_cannot_invent_finding_at_existing_location(monkeypatch):
         }[name], LLMResponse(text="{}", model="ollama/test")
 
     monkeypatch.setattr(crew, "_stage", stage)
-    with pytest.raises(ValueError, match="unsupported finding"):
-        crew.kickoff({})
+    result = crew.kickoff({})
+    # Rewritten text at a real location is replaced by the specialist's evidence.
+    assert [c.comment_body for c in result.pydantic.inline_comments] == [
+        "Existing evidence"
+    ]
+
+
+def test_synthesis_drops_findings_at_unsupported_locations(monkeypatch):
+    from code_review_agent.models import InlineComment
+
+    crew = CodeReviewCrew()
+    real = InlineComment(path="api/utils.py", line=2, severity="HIGH", comment_body="Real")
+    other = InlineComment(path="api/db.py", line=9, severity="CRITICAL", comment_body="SQLi")
+    quality = CodeQualityJSON(reasoning="fixture", inline_suggestions=[real])
+    security = ReviewSecurityJSON(
+        blocking=True, highest_risk="critical", inline_security_comments=[other]
+    )
+    invented = InlineComment(path="api/new.py", line=1, severity="CRITICAL", comment_body="Made up")
+    summary = SummarizedFindingsJSON(
+        confidence=70,
+        findings="fixture",
+        inline_comments=[
+            invented,
+            other.model_copy(update={"severity": "critical", "why": "reworded"}),
+            real.model_copy(update={"comment_body": "Real, but paraphrased"}),
+            real,  # duplicates collapse to one
+        ],
+    )
+
+    def stage(name, *args):
+        return {
+            "analyze_code_quality": quality,
+            "review_security": security,
+            "summarize_findings": summary,
+        }[name], LLMResponse(text="{}", model="ollama/test")
+
+    monkeypatch.setattr(crew, "_stage", stage)
+    kept = crew.kickoff({}).pydantic.inline_comments
+    assert kept == [other, real]
 
 
 def test_context_consent_propagates_to_simple_executor(monkeypatch):

@@ -58,8 +58,28 @@ class ProviderOutputError(ValueError):
     """Output was refused, truncated, empty, or malformed."""
 
 
+MAX_RETRY_DELAY_SECONDS = 8.0
+
+
+def _max_retries() -> int:
+    """Retries after an HTTP 429/5xx (LLM_MAX_RETRIES, default 2, clamped to 0-5)."""
+    try:
+        return max(0, min(5, int(os.getenv("LLM_MAX_RETRIES", "2"))))
+    except ValueError:
+        return 2
+
+
+def _retry_delay(retry_after: str | None, attempt: int) -> float:
+    """Honour a numeric Retry-After; otherwise back off exponentially (1 s, 2 s, 4 s...)."""
+    try:
+        delay = float(retry_after) if retry_after is not None else 2.0**attempt
+    except ValueError:
+        delay = 2.0**attempt
+    return min(MAX_RETRY_DELAY_SECONDS, max(0.0, delay))
+
+
 class ProviderUnavailableError(RuntimeError):
-    """The provider is overloaded or erroring (HTTP 429 or 5xx) after the retry."""
+    """The provider is overloaded or erroring (HTTP 429 or 5xx) after the retries."""
 
     def __init__(self, status_code: int):
         super().__init__(f"Model provider returned HTTP {status_code}")
@@ -143,7 +163,8 @@ class ProviderLLM:
             timeout_seconds=min(timeout_seconds or self.timeout, self.timeout),
         )
         revision = None
-        for attempt in range(2):
+        max_retries = _max_retries()
+        for attempt in range(max_retries + 1):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError("Model request deadline expired")
@@ -208,18 +229,10 @@ class ProviderLLM:
                     )
                 require_model_approval(self.model)
                 with client.stream("POST", url, headers=headers, json=body) as response:
-                    if attempt == 0 and (
+                    if attempt < max_retries and (
                         response.status_code == 429 or 500 <= response.status_code < 600
                     ):
-                        try:
-                            delay = min(
-                                5.0,
-                                max(
-                                    0.0, float(response.headers.get("retry-after", "1"))
-                                ),
-                            )
-                        except ValueError:
-                            delay = 1.0
+                        delay = _retry_delay(response.headers.get("retry-after"), attempt)
                         if time.monotonic() + delay >= deadline:
                             raise TimeoutError("Retry exceeds request deadline")
                         time.sleep(delay)

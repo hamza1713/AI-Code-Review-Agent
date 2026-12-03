@@ -282,7 +282,14 @@ class SupplyChainAndSlopsquatScanner:
             ) or base_name.startswith("requirements"):
                 cls._scan_requirements_txt(target_path, added_lines, findings)
             elif base_name == "pyproject.toml":
-                cls._scan_pyproject_toml(target_path, added_lines, findings)
+                cls._scan_pyproject_toml(
+                    target_path,
+                    added_lines,
+                    findings,
+                    context_lines=_pyproject_context_lines(
+                        file_diff, (kwargs.get("sources") or {}).get(target_path)
+                    ),
+                )
             elif base_name == "package.json":
                 cls._scan_package_json(target_path, added_lines, findings)
             elif base_name == "go.mod":
@@ -455,15 +462,33 @@ class SupplyChainAndSlopsquatScanner:
         file_path: str,
         lines: list[tuple[int, str]],
         findings: list[SastFinding],
+        context_lines: list[tuple[int, str]] | None = None,
     ):
+        """Check only strings that are dependency specifiers.
+
+        A quoted string in pyproject.toml is a package only inside a dependency
+        context ([project] dependencies, [project.optional-dependencies],
+        [dependency-groups], [build-system] requires, Poetry dependency tables).
+        Tool settings such as `select = ["ICN"]` or `vcs = "git"` are not.
+        """
+        contexts = _pyproject_dependency_contexts(context_lines or lines)
         for line_no, text in lines:
-            cleaned = text.strip()
-            # Match dependencies strings like "requests>=2.0" or 'fast-jwt'
-            m = re.search(r'["\']([A-Za-z0-9_.\-]+)(?:[<>=!~].*)?["\']', cleaned)
-            if m:
-                pkg_name = m.group(1).replace("_", "-")
+            kind = contexts.get(line_no)
+            if kind == "array":
+                names = [
+                    m.group(1)
+                    for value in _QUOTED.findall(_strip_toml_comment(text))
+                    if (m := _REQUIREMENT_NAME.match(value))
+                ]
+            elif kind == "poetry":
+                key = _TOML_KEY.match(text)
+                names = [key.group(1).strip("\"'")] if key else []
+                names = [n for n in names if n.lower() != "python"]
+            else:
+                continue
+            for name in names:
                 cls._check_package(
-                    pkg_name, "pypi", file_path, line_no, text, findings
+                    name.replace("_", "-"), "pypi", file_path, line_no, text, findings
                 )
 
     @classmethod
@@ -547,3 +572,82 @@ class SupplyChainAndSlopsquatScanner:
                     cls._check_package(
                         norm_name, "pypi", file_path, line_no, text, findings
                     )
+
+
+# ── pyproject.toml dependency context ─────────────────────────────────────────
+_TOML_TABLE = re.compile(r"^\s*\[\[?\s*([^\]]+?)\s*\]\]?\s*$")
+_TOML_KEY = re.compile(r'^\s*("?[A-Za-z0-9_.\-]+"?)\s*=\s*(.*)$')
+_REQUIREMENT_NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._\-]*)")
+_QUOTED = re.compile(r"""["']([^"']+)["']""")
+_POETRY_DEP_TABLE = re.compile(
+    r"^tool\.poetry(?:\.group\.[^.]+)?\.(?:dev-)?dependencies$"
+)
+
+
+def _strip_toml_comment(text: str) -> str:
+    """Drop a trailing `# comment` outside quotes (good enough for dependency lines)."""
+    quote = None
+    for index, char in enumerate(text):
+        if char in "\"'":
+            quote = None if quote == char else (quote or char)
+        elif char == "#" and quote is None:
+            return text[:index]
+    return text
+
+
+def _is_dependency_array(table: str | None, key: str) -> bool:
+    key = key.strip('"').lower()
+    if table is None:  # header not visible in the hunk: decide by the array key
+        return key in {"dependencies", "requires"}
+    if table == "project":
+        return key == "dependencies"
+    if table == "build-system":
+        return key == "requires"
+    return table == "dependency-groups" or table.startswith("project.optional-dependencies")
+
+
+def _pyproject_dependency_contexts(lines: list[tuple[int, str]]) -> dict[int, str]:
+    """Map line number -> "array" (inside a dependency array) or "poetry" (a
+    dependency key in a Poetry table). Lines must be in file order."""
+    contexts: dict[int, str] = {}
+    table: str | None = None
+    array_is_dependency: bool | None = None  # None = not inside an array
+    for line_no, raw in lines:
+        text = _strip_toml_comment(raw)
+        if array_is_dependency is not None:
+            if array_is_dependency:
+                contexts[line_no] = "array"
+            if "]" in text:
+                array_is_dependency = None
+            continue
+        header = _TOML_TABLE.match(text)
+        if header:
+            table = header.group(1).strip().lower()
+            continue
+        key = _TOML_KEY.match(text)
+        if not key:
+            continue
+        value = key.group(2).strip()
+        if value.startswith("["):
+            dependency = _is_dependency_array(table, key.group(1))
+            if dependency:
+                contexts[line_no] = "array"
+            if "]" not in value:
+                array_is_dependency = dependency
+        elif table and _POETRY_DEP_TABLE.match(table):
+            contexts[line_no] = "poetry"
+    return contexts
+
+
+def _pyproject_context_lines(file_diff, source_text: str | None) -> list[tuple[int, str]]:
+    """Full file when the verified source is available, else the hunk's own lines."""
+    if source_text is not None:
+        return list(enumerate(source_text.splitlines(), start=1))
+    lines: list[tuple[int, str]] = []
+    for hunk in getattr(file_diff, "hunks", None) or []:
+        cursor = hunk.new_start
+        for line in hunk.lines:
+            if line.startswith(("+", " ")):
+                lines.append((cursor, line[1:]))
+                cursor += 1
+    return lines
