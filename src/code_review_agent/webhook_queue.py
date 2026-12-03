@@ -1069,7 +1069,13 @@ def execute_platform_review(payload, pr_identifier, job_id=None, claim_token=Non
     if not posting:
         response.analyzer_status["publication"] = "DISABLED"
         return response.model_dump()
-    if not response.analysis_complete:
+    # Incomplete reviews are withheld, except when only the model layer failed:
+    # the finding policy then marks publication_mode DETERMINISTIC_ONLY and has
+    # already withheld every model-only finding. The review event stays COMMENT.
+    if (
+        not response.analysis_complete
+        and response.analyzer_status.get("publication_mode") != "DETERMINISTIC_ONLY"
+    ):
         response.analyzer_status["publication"] = "WITHHELD_INCOMPLETE"
         return response.model_dump()
     if ident.platform != "github":
