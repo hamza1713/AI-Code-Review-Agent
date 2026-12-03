@@ -9,6 +9,20 @@
 | **Owner** | Hamza Ali |
 | **Method** | I read the code, git history (52 commits, 2026-08-25 to 2026-12-01), configs, CI runs and docs, then ran the test suite, linters, type checker and frontend build on this machine. Anything I could not verify is marked `[ASSUMPTION]`. |
 
+> **Update, 2026-12-03 (`main` `56d4b42`).** The report below is the 2026-12-01 snapshot. PRs #6–#9 have since closed several gaps it lists:
+> - **GA default model:** `gemini/gemini-3.8-flash`, now consistent across code and docs (risk #7).
+> - **Enforced eval gates in CI:** a prediction-drift gate now, and an owner-threshold quality gate once labels exist (CI/CD row; roadmap item 1, tooling side).
+> - **CD:** a tag-triggered, signed, digest-pinned GHCR release with a release record bound to the registry digest and no auto-deploy (roadmap item 10).
+> - **Monitoring and backups:** a Prometheus endpoint, alert rules with CI tests, an optional monitoring compose stack, and an encrypted off-host backup script (Monitoring and Backups rows).
+>
+> Still open:
+> - measured quality (labels have not been collected);
+> - a real deployment and pilot;
+> - a first real release run;
+> - identity and tenancy, legal documents, and go-to-market.
+>
+> `AGENTS.md` / `reports/HANDOFF_CONTEXT.md` hold the current state and next tasks.
+
 ---
 
 ## 1. Executive Summary

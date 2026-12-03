@@ -1,6 +1,6 @@
 # HANDOFF_CONTEXT: AI Code Review Agent
 
-> Written for an AI coding agent that has never seen this repo. Verified against commit `6c69d0d` / `origin/main` `ac4f4ac` on 2026-12-01. `[ASSUMPTION]` marks anything not verified in code. All paths are relative to the repo root.
+> Written for an AI coding agent that has never seen this repo. First written against `ac4f4ac` on 2026-12-01; updated against `main` `56d4b42` (PRs #5–#9 merged) on 2026-12-03. `[ASSUMPTION]` marks anything not verified in code. All paths are relative to the repo root.
 
 ## 1. Project Purpose
 
@@ -18,7 +18,9 @@ A self-hosted, **advisory** PR and diff reviewer. It runs deterministic static a
 | Dev tools | pytest ≥8, mypy ≥1.15, pip-audit, types-PyYAML, types-requests |
 | Frontend | Node 22 in CI/Docker (works on 24.12 locally); React 19.2, TypeScript ~6.0, Vite 8.4, Tailwind 4.3, lucide-react, prismjs, react-markdown, react-dropzone; oxlint; Playwright 1.63 |
 | Storage | One SQLite file (WAL) for the queue, calibration, suppressions, pilot and telemetry |
-| Deploy | Multi-stage `Dockerfile` (digest-pinned), `docker-compose.yml` with Caddy TLS proxy (`deploy/Caddyfile`) |
+| Deploy | Multi-stage `Dockerfile` (digest-pinned), `docker-compose.yml` with Caddy TLS proxy (`deploy/Caddyfile`); optional `docker-compose.monitoring.yml` (Prometheus v3.16.0 + Alertmanager v0.35.1, digest-pinned) |
+| Release | `.github/workflows/release.yml` on `v*` tags: reuses `ci.yml`, pushes the smoke-tested image to GHCR, cosign keyless signature, SPDX SBOM + build provenance |
+| Default model | `gemini/gemini-3.8-flash` (GA), defined once as `config.DEFAULT_LLM_MODEL`; `tests/test_default_model_consistency.py` keeps `.env.example`, `action.yml`, README and `models.py` in sync |
 
 ## 3. Setup & Run Instructions
 
@@ -38,6 +40,7 @@ cp .env.example .env                 # fill in values; never commit .env
 - Auth, tenancy, policy: `APP_ENV`, `REVIEW_API_TOKEN` (≥32 chars), `REVIEW_REQUIRE_AUTH`, `REVIEW_MULTI_TENANT`, `REVIEW_TENANT_TOKENS`, `REVIEW_ALLOWED_REPOSITORIES`, `REVIEW_ALLOWED_HOSTS`, `REVIEW_PUBLIC_URL`, `REVIEW_DATA_POLICY`
 - Feature flags: `REVIEW_ENABLE_POSTING`, `REVIEW_ALLOW_API_POSTING`, `REVIEW_ENABLE_REMEDIATION`, `REVIEW_ENABLE_EXPERIMENTAL_TESTS`, `REVIEW_ENABLE_ADVERSARIAL_VERIFIER`, `REVIEW_ENABLE_TICKET_COMPLIANCE`, `REVIEW_ENABLE_TEST_EVENTS`, `SHADOW_MODE`, `RAG_ENABLED`, `RAG_EMBEDDER`, `RAG_EMBEDDING_MODEL`, `RAG_EMBEDDING_DIM`, `RAG_REPO_ROOTS`, `ZERO_CODE_LOGGING`
 - Queue and runtime: `QUEUE_DB_PATH`, `WEBHOOK_QUEUE_DB`, `QUEUE_POLL_INTERVAL`, `MAX_CONCURRENT_REVIEWS`, `MAX_QUEUE_CAPACITY`, `REVIEW_JOB_TIMEOUT`, `REVIEW_WORKER_DEADLINE`, `REVIEW_QUEUE_SLA_SECONDS`, `REVIEW_STATIC_DIR`, `QUARANTINE_DIR`, `TEAM_MEMORY_CACHE_DIR`, `REVIEW_EVENTS_FILE`
+- Monitoring and backup: `REVIEW_BACKUP_MARKER_FILE`, `REVIEW_METRICS_TOKEN_FILE` and `REVIEW_ALERTMANAGER_CONFIG` (monitoring compose only), `BACKUP_AGE_RECIPIENT`, `BACKUP_OFFHOST_COMMAND`, `BACKUP_STAGING_DIR` (`scripts/backup_offhost.sh`, on the host)
 - Sandbox: `REVIEW_SANDBOX_IMAGE`, `REVIEW_SANDBOX_CPUS`, `REVIEW_SANDBOX_MEMORY`, `REVIEW_SANDBOX_PIDS_LIMIT`
 - Release and eval: `REVIEW_SOURCE_COMMIT`, `REVIEW_DEPLOYED_COMMIT`, `REVIEW_IMAGE_DIGEST`, `REVIEW_RELEASE_EVIDENCE_DIR`, `REVIEW_EVAL_CORPUS`, `REVIEW_EVAL_PREDICTIONS`
 - Observability: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST`, `SERPER_API_KEY`
@@ -57,7 +60,9 @@ uv run code-review-mcp                     # MCP over stdio
 uv run pytest                              # fast tier
 uv run pytest -q -o addopts='' tests/      # FULL suite, as CI runs it (~7.5 min on Windows, ~1 min in CI)
 uv run pytest -m deterministic_eval
-uv run python scripts/run_public_pr_eval_v2.py --split development   # benchmark regression gate (CI, py3.12)
+uv run python scripts/run_public_pr_eval_v2.py --split development --strict   # drift + quality gates (CI, py3.12)
+uv run python scripts/run_public_pr_eval_v2.py --split development --strict --update-baseline   # accept intended drift, then commit the capture
+scripts/backup_offhost.sh --dry-run        # print the planned encrypted off-host backup steps
 uv run ruff check src tests scripts
 uv run mypy --ignore-missing-imports src/code_review_agent
 npm --prefix frontend run lint             # oxlint --deny-warnings
@@ -68,7 +73,7 @@ npm --prefix frontend run build            # tsc -b && vite build -> frontend/di
 docker build --build-arg COMMIT_SHA=$(git rev-parse HEAD) -t code-review .
 ```
 
-Baseline on 2026-12-01: local full suite **803 passed / 5 skipped**; CI on `main` **804 passed / 4 skipped** on Python 3.10–3.13. ruff, mypy, tsc, oxlint and the Vite build are clean. Playwright: 28 passed / 14 skipped (CI).
+Baseline on 2026-12-03 (`main` `56d4b42`): local full suite **844 passed / 5 skipped** on Windows; CI is green on Python 3.10–3.13, including the promtool rule tests and the eval drift gate. ruff, mypy, tsc, oxlint and the Vite build are clean. Playwright: 28 passed / 14 skipped (CI).
 
 ## 4. Architecture Map
 
@@ -97,10 +102,10 @@ Baseline on 2026-12-01: local full suite **803 passed / 5 skipped**; CI on `main
 │   ├── compliance/            # ticket parsing + intent engine (opt-in)
 │   ├── context_engine/        # code_graph.py (Tree-Sitter), semantic/ (RAG embedders + vector store)
 │   ├── crews/code_review_crew/ # native "crew": crew.py, config/agents.yaml + tasks.yaml, guardrails, tool_registry, adversarial_verifier
-│   ├── eval/                  # corpus, matching, deterministic evaluators, adjudication, /api/eval router
+│   ├── eval/                  # corpus, matching, deterministic evaluators, adjudication, gate.py (quality + drift gates), /api/eval router
 │   ├── governance/            # rules_engine.py for .code-review.yaml
 │   ├── learning/              # team memory, suggestion tracking
-│   ├── observability/         # telemetry.py, tracer, alerts
+│   ├── observability/         # telemetry.py, tracer, alerts, prometheus.py (text exposition for /api/metrics/prometheus)
 │   ├── platform/              # base.py + github/gitlab/bitbucket/local_git adapters
 │   ├── sandbox/               # docker test runner + self-healer (experimental)
 │   ├── security/              # trojan_source.py, canary
@@ -110,15 +115,16 @@ Baseline on 2026-12-01: local full suite **803 passed / 5 skipped**; CI on `main
 │   │                          # hooks/useReviewRunner.ts (SSE + polling), components/*, types/review.ts (API types)
 │   ├── dist/                  # COMMITTED production build served by the backend
 │   └── e2e/                   # Playwright specs + fixtures/review-result.json
-├── tests/                     # 80 pytest files (conftest.py blanks all provider credentials); tests/eval/
-├── scripts/                   # dev launchers, record_gate.py, release_record.py, recovery_drill.py, smoke_image.py, corpus freeze/eval
+├── tests/                     # 79 test_*.py files + tests/eval/ (conftest.py blanks all provider credentials)
+├── scripts/                   # dev launchers, record_gate.py, release_record.py, recovery_drill.py, smoke_image.py, backup_offhost.sh, corpus freeze/eval
 ├── samples/benchmarks/        # 14 seeded-defect diffs + manifest.json
-├── samples/evaluation/        # frozen Flask PR corpora v1/v2 (licensed third-party snapshots; do not edit)
-├── evaluation-runs/           # committed prediction capture + formal benchmark report
+├── samples/evaluation/        # frozen corpora: public-pr-v1 (3 Flask PRs), public-pr-v2 (120 PRs: 40 each Flask, HTTPX, Requests; 20 dev + 100 held-out). Licensed third-party snapshots; do not edit
+├── evaluation-runs/           # committed dev-split deterministic capture (drift baseline), formal report, quality-thresholds.json
 ├── docs/                      # ARCHITECTURE, OPERATIONS, SECURE_OPERATION, DATA_TRANSFER_POLICY, RELEASE_GATES, SCALING, LABELING_GUIDE, PILOT_RUNBOOK…
 ├── docs/internal/             # build logs, AUDIT_REPORT (K1–K17 closed), module plans
-├── .github/workflows/         # ci.yml (gates), ai-code-review.yml (dogfoods ./action.yml)
-├── action.yml · Dockerfile · docker-compose.yml · deploy/Caddyfile · .code-review.yaml · .gitleaks.toml
+├── .github/workflows/         # ci.yml (gates; also workflow_call), release.yml (tag → GHCR + sign), ai-code-review.yml (dogfoods ./action.yml)
+├── deploy/                    # Caddyfile; monitoring/ (prometheus.yml, alerts.yml, alerts.test.yml, alertmanager.yml example)
+├── action.yml · Dockerfile · docker-compose.yml · docker-compose.monitoring.yml · .code-review.yaml · .gitleaks.toml
 └── reports/                   # PROJECT_REPORT + HANDOFF_CONTEXT (md + pdf)
 ```
 
@@ -141,7 +147,16 @@ Baseline on 2026-12-01: local full suite **803 passed / 5 skipped**; CI on `main
 
 ## 6. Current State
 
-**Works and is verified:** everything in the test suite. That includes all scanners, the LLM factory with fallback, the queue and recovery, auth, tenancy (queue scope only), webhooks for 3 platforms, slash commands, calibration and circuit breaker, labeling and adjudication APIs, SARIF, MCP, the UI (Playwright), the Docker image smoke test and the recovery drill (CI).
+**Works and is verified:** everything in the test suite. That includes all scanners, the LLM factory with fallback, the queue and recovery, auth, tenancy (queue scope only), webhooks for 3 platforms, slash commands, calibration and circuit breaker, labeling and adjudication APIs, SARIF, MCP, the UI (Playwright), the Docker image smoke test and the recovery drill (CI). Added 2026-12-02/03:
+- **GA default model** `gemini/gemini-3.8-flash`, consistent everywhere (PR #6).
+- **Eval gates in CI** (PR #8). `--strict` fails on any deterministic prediction drift from `evaluation-runs/development-deterministic-predictions.json`. The labeled quality gate reports `AWAITING_LABELS` until the dev split is adjudicated.
+- **Prometheus endpoint** `GET /api/metrics/prometheus` (operator token only; tenants get 403), alert rules with promtool tests in CI, and an optional monitoring compose override (PR #9).
+- **`scripts/backup_offhost.sh`**: online backup, age encryption, upload, then a marker file for the backup alert. Tested in dry-run only (PR #9).
+
+**Built but not yet exercised for real:**
+- `release.yml` has not run, because no `v*` tag has been pushed.
+- The monitoring stack and a real backup/restore have not been run on a Docker host.
+- `deploy/monitoring/alertmanager.yml` has a placeholder webhook.
 
 **Disabled by design (do not "fix" by enabling):**
 - Remediation: `REVIEW_ENABLE_REMEDIATION=false`, hard-set in `Dockerfile` and `docker-compose.yml`.
@@ -152,7 +167,7 @@ Baseline on 2026-12-01: local full suite **803 passed / 5 skipped**; CI on `main
 - Tenancy covers only the queue and its routes. Calibration, suppression, pilot and telemetry tables have no tenant column (`tenancy.py` docstring, `docs/SCALING.md`).
 - `vault.py` is not used by production code paths (its own docstring says so).
 - RAG is off by default. Remote embeddings and Langfuse are blocked in production by the data policy.
-- Human labels for `samples/evaluation/public-pr-v2` (20 dev cases) have **not been collected**, so no real precision or recall exists.
+- Human labels for `samples/evaluation/public-pr-v2` (20 dev cases) have **not been collected**, so no real precision or recall exists. Only the owner is available to label so far. Reviewer B and an adjudicator are still needed, and every limit in `evaluation-runs/quality-thresholds.json` is `null` until the owner chooses it.
 - Multi-node scale: only planned (`docs/SCALING.md`).
 - Non-Python deep analysis: not implemented.
 
@@ -160,16 +175,18 @@ Baseline on 2026-12-01: local full suite **803 passed / 5 skipped**; CI on `main
 
 ## 7. In-Progress Work
 
-- The most recent work was **PR #4, `feat/model-fallback`** (commit `6c69d0d`, merged to `origin/main` as `ac4f4ac` on 2026-12-01, CI green). It added `LLM_FALLBACK_MODEL`:
-  - `llm_factory.py:424-531`: `_fallback_worthy`, `FallbackProviderLLM`, `validate_fallback_model`.
-  - `config.py`: `get_fallback_model_name`.
-  - `access_policy.validate_configuration`: startup check.
-  - `reviewer_profile.py`: the fallback changes the profile ID.
-  - `observability/telemetry.py`: `models_used`, `fallback_used`.
-  - `frontend/src/components/TelemetryCard.tsx`: "Fallback model used" badge.
-  - Tests: `tests/test_model_fallback.py`.
-- **The work is complete. Nothing is half-finished in the tree** (`git status` is clean). The local checkout is still on `feat/model-fallback`, and **local `main` is stale** (at `99e6ac4`). Run `git checkout main && git pull` before starting new work.
-- The next planned item on the roadmap is **Phase 3, measured quality**: label the 20 dev PRs, publish metrics, then gate CI on them.
+- **Nothing is half-finished in code.** The self-hosted-pilot roadmap (the owner chose a self-hosted pilot first; SaaS is deferred) was implemented and merged on 2026-12-03:
+
+  | PR | Phase | Content |
+  | :--- | :--- | :--- |
+  | #5 | docs | `reports/` + this file |
+  | #6 | 1 | GA default model, `config.DEFAULT_LLM_MODEL`, consistency test |
+  | #7 | 3 | `release.yml`, `release_record.py --manifest-digest` assembly, "Cutting a release" in `docs/RELEASE_GATES.md` |
+  | #8 | 2 | `eval/gate.py`, `quality-thresholds.json`, drift baseline recaptured from the LF corpus, CI `--strict` |
+  | #9 | 4 | `/api/metrics/prometheus`, `deploy/monitoring/`, `docker-compose.monitoring.yml`, `scripts/backup_offhost.sh` |
+
+- Local feature branches are kept on purpose; the owner declined deleting them. Merges use merge commits.
+- **What remains is operator work, not code.** See §10, items 1–5.
 
 ## 8. Known Issues & Gotchas
 
@@ -183,7 +200,12 @@ Baseline on 2026-12-01: local full suite **803 passed / 5 skipped**; CI on `main
 - **The Labeling view is unavailable in Docker images.** Only `src/` is shipped. Run labeling from a source checkout.
 - **The `crews/` naming is historical.** There is no CrewAI. The pytest `slow` marker text still mentions "CrewAI Agent".
 - **`LLM_FALLBACK_MODEL` must use the same provider as `LLM_MODEL`.** Startup raises otherwise. It never triggers on timeouts, bad output or refusals, and explicitly named models (the adversarial verifier) never fall back. This is intentional.
-- The default model `gemini/gemini-3.1-flash-lite-preview` is a **preview** ID. `[ASSUMPTION]` It may be retired by Google.
+- The default model is `gemini/gemini-3.8-flash`, GA since 2026-09-02. Its introductory price runs only to the end of 2026; `gemini/gemini-3.1-flash-lite` is the cheaper GA option. Changing the default changes the reviewer profile ID. Never make a `*-preview` ID the default (a test enforces this).
+- **Eval drift gate.** Any change to scanners, rules, policy or reconciliation that changes deterministic findings on the 20 dev PRs fails CI. If the change is intended, run `run_public_pr_eval_v2.py --split development --strict --update-baseline` and commit `evaluation-runs/development-deterministic-predictions.json` in the same PR.
+- **CRLF corpus on Windows.** If `samples/evaluation/**` was checked out before `.gitattributes` existed, it has CRLF endings, and `load_inputs` raises "Frozen corpus manifest changed". Fix it with `git rm -r -q --cached samples/evaluation; git checkout -- samples/evaluation`. Never capture a baseline from a CRLF copy. `*.sh` files are also forced to LF.
+- **The repo's own AI review Action fails on credential-shaped literals**, including in tests (SEC-SECRET-001). Generate test tokens with `secrets.token_urlsafe()` instead.
+- `/api/metrics/prometheus` is protected because it lives under `/api/`. A metrics path outside `/api/`, `/jobs` or the exact `/metrics` would be **unauthenticated**, so don't add one without changing `gateway_security.py` (with negative tests).
+- `release.yml` pushes the exact image CI smoke-tested (`docker save` → artifact → `docker load`; the content ID is checked). Don't change it to rebuild the image. The first GHCR package is private by default.
 - **Rate limiter and queue are per process.** The Dockerfile runs `--workers 1` on purpose. Do not raise the Uvicorn workers count.
 - "Zero code retention" (`quarantine.py`) covers temporary workspaces. SQLite still stores finding snippets, which can contain code.
 - Local untracked runtime files (`webhook_jobs.db*`, `flow_state.json`, `telemetry_metrics.json`, `backups/`, `.venv/`, caches) are gitignored. Do not commit them. A local `.env` exists and must never be read into outputs or committed.
@@ -207,29 +229,33 @@ Baseline on 2026-12-01: local full suite **803 passed / 5 skipped**; CI on `main
 | Synthetic benchmarks labelled as regression only; real quality comes from blind dual labeling | Honest claims (`9ebc478`, `docs/EVALUATION_PROTOCOL_V2.md`) |
 | `frontend/dist` committed | Python-only deployments can serve the UI without Node |
 | Render deployment retired (M16) | Its disk was ephemeral, which is incompatible with a durable SQLite queue |
+| Self-hosted single-team pilot first; SaaS work (GitHub App, RBAC, billing, tenancy across all stores) deferred (2026-12-02) | Owner decision; ship to one team before multi-customer work |
+| Quality limits are chosen by the owner and fail closed: `null` limits fail once labels exist, and undefined metrics never pass (PR #8) | Prevents silently passing a gate nobody set |
+| Releases publish the smoke-tested image, not a rebuild; the record stays `AWAITING_OPERATOR_APPROVAL`; no auto-deploy (PR #7) | The tested artifact is the deployed artifact; a human approves |
+| Backups are encrypted on the host with age; the private key stays offline; the marker is written only after a successful upload (PR #9) | Off-host copies must be useless if leaked, and the alert must not report false success |
 
 ## 10. Next Tasks (ordered)
 
-1. **Sync branches.** `git checkout main && git pull`, then delete merged local branches if the owner agrees.
-   *Accept when:* local `main` is at `ac4f4ac` or later and `git status` is clean.
-2. **Pin a GA production model.** Replace the preview default in `.env.example`, `action.yml` and the README with a GA model ID; keep the preview only as an example.
-   *Accept when:* docs and defaults agree, the full test suite passes, and `tests/test_model_fallback.py` passes.
-3. **Support the human labeling of the 20 dev PRs** (the owner and two reviewers do the labeling; the agent only fixes tooling bugs). Follow `docs/LABELING_GUIDE.md` and merge labels with `python -m code_review_agent.eval.corpus merge-labels …`.
-   *Accept when:* adjudicated labels are committed, and precision, recall and clean-PR false-alarm rate with Wilson intervals plus Cohen's kappa are published in `BENCHMARK_REPORT.md` or the eval report.
-4. **Add a CI quality gate** on those metrics (thresholds chosen by the owner).
-   *Accept when:* CI fails if dev-split precision or false-alarm rate regress beyond the thresholds.
-5. **Add CD.** A workflow that builds the image, pushes it to GHCR, records the digest in the release record and signs it (e.g. cosign), with no automatic production deploy.
-   *Accept when:* a tag push produces a digest-pinned image and a release record that references it.
-6. **Monitoring.** Ship an example Prometheus scrape config and alert rules for the thresholds in `docs/OPERATIONS.md`, plus a scheduled off-host backup script.
-   *Accept when:* the docs include a working compose override or config and alerts fire in a local test.
-7. **Tenant-scope the remaining stores** (calibration, suppressions, pilot, telemetry) with a migration, a backup-first flow and tests mirroring `tests/test_phase3_tenant_isolation.py`.
+Done on 2026-12-03: branch sync, GA model pin, CI quality-gate scaffolding, CD and monitoring/backups (PRs #5–#9). Items 1–5 below are mostly **operator** work; an agent only supports them and fixes tooling bugs.
+
+1. **Exercise the release workflow.** Push a pre-release tag (for example `v3.0.1-rc1`).
+   *Accept when:* the GHCR image exists, `cosign verify` and `gh attestation verify` pass, and the record's `registry_manifest_digest` resolves to the smoke-tested `image_digest`. Fix any first-run issues in `release.yml`; watch gitleaks on tag events and the `crane manifest` bytes check.
+2. **Bring up monitoring and backups on the pilot host.** Set a real webhook in a copy of `alertmanager.yml`, set `REVIEW_METRICS_TOKEN_FILE`, install `age` plus an upload tool, and schedule `scripts/backup_offhost.sh`.
+   *Accept when:* stopping the worker fires `ReviewWorkerStopped`; one real backup is uploaded, restored with `review-db restore` into an isolated volume and verified; and `ReviewOffhostBackupMissing` clears.
+3. **Human labeling of the 20 dev PRs.** The owner labels as reviewer A now; reviewer B and an adjudicator are still to be found. Follow `docs/LABELING_GUIDE.md` and merge labels with `python -m code_review_agent.eval.corpus merge-labels …`.
+   *Accept when:* adjudicated labels are committed, and precision, recall and clean-PR false-alarm rate with Wilson intervals plus Cohen's kappa are published.
+4. **Set the quality thresholds.** The owner fills in `evaluation-runs/quality-thresholds.json` (at least `min_precision` and `max_clean_pr_false_alarm_rate`) in a reviewed PR.
+   *Accept when:* CI's `--strict` step reports `PASS` on the adjudicated dev split.
+5. **Shadow pilot** per `docs/PILOT_RUNBOOK.md`: 1–3 allowlisted repos and at least 100 PRs including 25 clean ones, with posting off.
+   *Accept when:* the shadow gate passes; only then consider promotion to `ADVISORY`.
+6. **Tenant-scope the remaining stores** (calibration, suppressions, pilot, telemetry) with a migration, a backup-first flow and tests mirroring `tests/test_phase3_tenant_isolation.py`.
    *Accept when:* a tenant token cannot read or affect another tenant's data in any store, and migration plus restore drill pass.
-8. **GitHub App authentication** (installation tokens) alongside the PAT.
+7. **GitHub App authentication** (installation tokens) alongside the PAT.
    *Accept when:* reviews and posting work with App credentials, PAT mode still works, and tests cover token refresh and a 401 retry.
-9. **Frontend bundle split.** Lazy-load heavy components (Prism, markdown, call graph).
+8. **Frontend bundle split.** Lazy-load heavy components (Prism, markdown, call graph).
    *Accept when:* the main chunk is under 500 kB, Playwright passes, and `dist` is rebuilt and committed.
-10. **Refactor `bot/command_router.py`** (2,092 lines) into per-command modules with no behaviour change.
-    *Accept when:* all `tests/test_bot_*` and `tests/test_calibration_bot_commands.py` pass unchanged.
+9. **Refactor `bot/command_router.py`** (2,092 lines) into per-command modules with no behaviour change.
+   *Accept when:* all `tests/test_bot_*` and `tests/test_calibration_bot_commands.py` pass unchanged.
 
 ## 11. Do Not Touch / Be Careful With
 
@@ -241,7 +267,7 @@ Baseline on 2026-12-01: local full suite **803 passed / 5 skipped**; CI on `main
 - **Sandbox:** `sandbox/`. It must keep isolation (no network, digest-pinned image).
 - **Reviewer profile:** `reviewer_profile.py`. Changing which settings feed the profile hash invalidates pilot evidence.
 - **Evaluation data:** `samples/evaluation/**` (frozen, licensed, hash-checked with LF line endings via `.gitattributes`) and `evaluation-runs/`. Never edit by hand, and never let gold labels feed predictions.
-- **CI and release gates:** `.github/workflows/ci.yml`, `scripts/record_gate.py`, `scripts/release_record.py`, `release.py`. Do not weaken or skip gates, or remove `--locked`, `pip-audit --strict` or gitleaks.
+- **CI and release gates:** `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `evaluation-runs/quality-thresholds.json`, `scripts/record_gate.py`, `scripts/release_record.py`, `release.py`. Do not weaken or skip gates, or remove `--locked`, `pip-audit --strict` or gitleaks.
 - **Container hardening** in `Dockerfile` and `docker-compose.yml`: keep non-root, read-only, `cap_drop`, digest pins and `--workers 1`.
 - **Secrets:** never read, print or commit `.env` values. `.gitleaks.toml` allowlists only the sample datasets.
 - **Payments:** none exist yet. Anything added must use the provider's hosted flows and never store card data.
