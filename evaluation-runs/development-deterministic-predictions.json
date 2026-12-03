@@ -1,5 +1,5 @@
 {
-  "corpus_manifest_sha256": "4a5bfdf0c41b0ab469d93077bc07e4592c61412e2d143ef202924cae099c573a",
+  "corpus_manifest_sha256": "eb3b5b37f308604ac1f00ab2ef444e1633a55cd7215078e044dc6e3bc0fc1acc",
   "schema_version": 2,
   "corpus_version": "public-pr-v2",
   "mode": "deterministic",
@@ -7,7 +7,7 @@
   "reviewer_profile": {
     "schema_version": 1,
     "application_commit": "unreleased-working-tree",
-    "model": "gemini/gemini-3.8-flash",
+    "model": "gemini/gemini-3.6-flash",
     "generation_settings": {
       "max_tokens": 4096,
       "temperature": null
@@ -15,7 +15,7 @@
     "prompt_hashes": {
       "agents.yaml": "072a97c2f0897da7114d19650057c43186156f7f17363b7e8b56081a3d3b6025",
       "tasks.yaml": "45e35a3c226170b2b5a072d4b34f4121e4f13b386588b220dfadff4623748538",
-      "flow": "4b44dd44ae0fb17538fd0e14b94338099d3d4e87679237a5353de8314705c5db"
+      "flow": "872f541e41546872f8028d2768794ec9b40761887086ba074d3b7fbb093e5eb1"
     },
     "scanner_versions": {
       "bandit": "1.9.4",
@@ -26,9 +26,10 @@
     "configuration": {
       "python_runtime": "3.12.5",
       "pricing_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
-      "expected_provider_model": "gemini-3.8-flash",
+      "expected_provider_model": "gemini-3.6-flash",
       "ollama_model_digest": null,
-      "source_tree_sha256": "6c50f416c2ab3e47552e61b6d71ef1ee983d0b7d4ffd4c1cf31402300fd1efb9",
+      "fallback_model": "",
+      "source_tree_sha256": "ef22384a42c998bd43a83e5abce6db69e1d7884facd4fb201005f15f7aca4935",
       "rules_sha256": "e8f3c56fa56a9c947959fe9354fe6ebeaf21635133506d7f7b680fd958d00b9c",
       "team_memory_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "rag_enabled": "false",
@@ -42,10 +43,10 @@
       "scanner_settings": "full-source-isolated-v1"
     }
   },
-  "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+  "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
   "cases": [
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -70,7 +71,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 4.125,
+        "duration_seconds": 7.656,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -78,7 +79,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -89,7 +92,7 @@
       "input_snapshot_hash": "eaa325970c80f89267d55b60effb0a5f8a7f13b28c5317d8ee9319eee6c38b8c"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -114,7 +117,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.422,
+        "duration_seconds": 3.735,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -122,7 +125,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -133,7 +138,7 @@
       "input_snapshot_hash": "b9d6dd6382a915aedc39daee5c4d8206ceee9c21a3508843bcf56b3c3925b743"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -158,7 +163,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 3.609,
+        "duration_seconds": 2.844,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -166,7 +171,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -177,7 +184,7 @@
       "input_snapshot_hash": "b818a1e70b975cb9566f38a15dd596392411b0df0a14afb816ee6fdda047afc1"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [
         {
           "rule_id": "BANDIT-B101",
@@ -255,7 +262,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 5.125,
+        "duration_seconds": 5.797,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -263,7 +270,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 3,
         "rule_violations_count": 0,
         "inline_comments_count": 3,
@@ -274,7 +283,7 @@
       "input_snapshot_hash": "fbc055ecb3bdaa057c2ccf4368254ee01a0ed561d28dfe379c1428cb3414052a"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [
         {
           "rule_id": "BANDIT-B101",
@@ -326,7 +335,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 3.515,
+        "duration_seconds": 3.562,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -334,7 +343,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 1,
         "rule_violations_count": 0,
         "inline_comments_count": 1,
@@ -345,7 +356,7 @@
       "input_snapshot_hash": "44534f911a0a0c3db5d8aab4cfe9a07d162e9986679d9d66418d705a758163a1"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -370,7 +381,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.453,
+        "duration_seconds": 2.719,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -378,7 +389,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -389,7 +402,7 @@
       "input_snapshot_hash": "045e44173072db6375d3df10cd1e53f2f83c53a48421530338b5b90701e90ce8"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -414,7 +427,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.547,
+        "duration_seconds": 2.422,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -422,7 +435,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -433,7 +448,7 @@
       "input_snapshot_hash": "837590868085ed55c637ed3830174988551bda69074dc2dd6e5d7f6c2e25eac7"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [
         {
           "rule_id": "BANDIT-B101",
@@ -511,7 +526,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.953,
+        "duration_seconds": 3.485,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -519,7 +534,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 2,
         "rule_violations_count": 0,
         "inline_comments_count": 2,
@@ -530,7 +547,7 @@
       "input_snapshot_hash": "8a8884ef212358dbe345727b600109df16864755ff592ece4ac490b0bc21c0d2"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [
         {
           "rule_id": "BANDIT-B101",
@@ -608,7 +625,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 1.782,
+        "duration_seconds": 2.312,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -616,7 +633,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 3,
         "rule_violations_count": 0,
         "inline_comments_count": 3,
@@ -627,7 +646,7 @@
       "input_snapshot_hash": "e91d3d7236c74ff757e0d4c36ceec48bcbd849c5a6af20d4e52fca7f4be6eb3f"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -652,7 +671,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 1.875,
+        "duration_seconds": 2.375,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -660,7 +679,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -671,7 +692,7 @@
       "input_snapshot_hash": "92b7d9a8bc28e788835d9028a471315fa44754adebd2e78f3ae28009376426bc"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [
         {
           "rule_id": "BANDIT-B101",
@@ -775,7 +796,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 3.094,
+        "duration_seconds": 3.781,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -783,7 +804,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 3,
         "rule_violations_count": 0,
         "inline_comments_count": 3,
@@ -794,7 +817,7 @@
       "input_snapshot_hash": "a6684241a2fa5b0c9f1c06260ff032fcb84f11ab3d9f925426922d9c8d8d0650"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -819,7 +842,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.953,
+        "duration_seconds": 4.281,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -827,7 +850,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -838,7 +863,7 @@
       "input_snapshot_hash": "2af9425352de39a179e86c0feda80fc7574f5d3dbf67203773807567f2e7cd37"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [
         {
           "rule_id": "BANDIT-B101",
@@ -1076,7 +1101,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 4.86,
+        "duration_seconds": 4.469,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1084,7 +1109,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 11,
         "rule_violations_count": 0,
         "inline_comments_count": 11,
@@ -1095,7 +1122,7 @@
       "input_snapshot_hash": "615267bd3144440f36a13d03eb4b092fd614599a87c298a8bc88923692014c31"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -1120,7 +1147,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.39,
+        "duration_seconds": 2.047,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1128,7 +1155,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -1139,7 +1168,7 @@
       "input_snapshot_hash": "7d90ce738bbcde0bcb961927e1a7534eaa25b1ea93bc94e7cf650647e25cd5b4"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [
         {
           "rule_id": "BANDIT-B101",
@@ -1191,7 +1220,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.562,
+        "duration_seconds": 2.578,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1199,7 +1228,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 1,
         "rule_violations_count": 0,
         "inline_comments_count": 1,
@@ -1210,7 +1241,7 @@
       "input_snapshot_hash": "f7cfe708f85a3ad9c81a30042afb23de8f3412ac77df1001938ca6b981698121"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [
         {
           "rule_id": "BANDIT-B113",
@@ -1288,7 +1319,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 5.656,
+        "duration_seconds": 14.25,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1296,7 +1327,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 3,
         "rule_violations_count": 0,
         "inline_comments_count": 3,
@@ -1307,7 +1340,7 @@
       "input_snapshot_hash": "f55401bc3022ae56ee9c8c1e68156f6c441ff1f84b20af27de37b0694af94514"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -1332,7 +1365,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.313,
+        "duration_seconds": 2.219,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1340,7 +1373,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -1351,7 +1386,7 @@
       "input_snapshot_hash": "025edb8f0aadc9d17428904dec1a6469eda8ce2b73334d2e740ed914f2a8cecf"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -1376,7 +1411,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.485,
+        "duration_seconds": 2.235,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1384,7 +1419,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -1395,7 +1432,7 @@
       "input_snapshot_hash": "d7fb63cbd49caf0c672f1785e1b4274fea3157ed6f10dc0cbd80cd3195d3a25a"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [],
       "analysis_complete": true,
       "analyzer_status": {
@@ -1420,7 +1457,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.359,
+        "duration_seconds": 2.25,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1428,7 +1465,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 0,
         "rule_violations_count": 0,
         "inline_comments_count": 0,
@@ -1439,7 +1478,7 @@
       "input_snapshot_hash": "34be1d5c945677f4ff1edf63d5079ec93cc6a7a00b9ee0e8c4e7c705bb968fba"
     },
     {
-      "reviewer_profile_id": "1f9a964121063b1765b86b693ee7c15f579957c2793e8d00702725ee36a48955",
+      "reviewer_profile_id": "0d398d077ddfe5b2b6a689eac6a1a204555ccc50751669c64b31c6440f032de5",
       "findings": [
         {
           "rule_id": "SEC-CRYPTO-001",
@@ -1543,7 +1582,7 @@
         "finding_policy": "COMPLETED"
       },
       "telemetry": {
-        "duration_seconds": 2.609,
+        "duration_seconds": 2.922,
         "prompt_tokens": 0,
         "completion_tokens": 0,
         "total_tokens": 0,
@@ -1551,7 +1590,9 @@
         "token_usage_source": "UNAVAILABLE",
         "cost_source": "UNAVAILABLE",
         "pricing_as_of": null,
-        "model_used": "gemini/gemini-3.8-flash",
+        "model_used": "gemini/gemini-3.6-flash",
+        "models_used": [],
+        "fallback_used": false,
         "sast_findings_count": 3,
         "rule_violations_count": 0,
         "inline_comments_count": 3,

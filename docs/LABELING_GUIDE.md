@@ -36,6 +36,15 @@ Run labeling from a **source checkout** (`uv run review-server`). Production Doc
    - Disagreements appear under **Adjudication** for the third person.
 6. When every case is adjudicated, the **Score** panel shows the results, each with a 95% Wilson interval: precision, recall, F1, false comments per PR and the clean-PR false-alarm rate. It also shows inter-rater agreement (Cohen's kappa on cohort).
 
+## CI gates
+
+CI runs `scripts/run_public_pr_eval_v2.py --split development --strict`. It enforces two separate gates:
+
+- **Prediction drift (enforced now).** A fresh deterministic capture must emit exactly what the committed baseline `evaluation-runs/development-deterministic-predictions.json` emits. The comparison covers each case's findings (file, line, rule, CWE, severity, publication status) and its `analysis_complete` flag. Timing and reviewer-profile metadata are ignored. If a scanner, rule or policy change alters the predictions on purpose, run the script with `--update-baseline` and commit the new predictions file in the same PR so reviewers can see the change.
+- **Quality (enforced after labeling).** The gate reports `AWAITING_LABELS` until every development case is `ADJUDICATED` by two distinct reviewers. After that it checks the limits in `evaluation-runs/quality-thresholds.json` (`min_precision`, `max_clean_pr_false_alarm_rate`, and optionally `min_recall` and `min_cohort_kappa`). The first two must be set, or the gate fails. A metric that cannot be computed never passes.
+
+On Windows, make sure `samples/evaluation/**` is checked out with LF endings as `.gitattributes` requires. With CRLF, the corpus manifest hash check refuses to run.
+
 ## Matching rules
 
 A tool finding counts as a true positive only when its file path, exact line number, and rule ID or CWE all match a gold finding (one-to-one matching). A finding one line off is a miss. Label the line where the defect is introduced, not a neighbouring line.
