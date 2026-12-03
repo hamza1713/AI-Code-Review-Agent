@@ -1,0 +1,118 @@
+name: Release
+
+# Tag push -> every CI gate -> push the exact smoke-tested image to GHCR -> sign it,
+# attach SBOM + provenance -> release record bound to the registry digest.
+# The record stays AWAITING_OPERATOR_APPROVAL. Nothing is deployed automatically.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gates:
+    uses: ./.github/workflows/ci.yml
+    with:
+      publish_image: true
+
+  publish:
+    needs: gates
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # create the GitHub Release
+      packages: write        # push to ghcr.io
+      id-token: write        # keyless cosign signing and provenance
+      attestations: write    # build provenance attestation
+    env:
+      PYTHON_DOTENV_DISABLED: '1'
+      UV_CACHE_DIR: .uv-cache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv==0.11.32
+      - run: uv sync --locked --dev
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Separate the tested image from the gate evidence
+        run: |
+          mkdir evidence
+          for dir in artifacts/*/; do
+            name="$(basename "$dir")"
+            case "$name" in
+              tested-image|release-record|browser-test-results) ;;
+              *) mv "$dir" "evidence/$name" ;;
+            esac
+          done
+
+      - name: Load the exact smoke-tested image
+        run: |
+          docker load -i artifacts/tested-image/tested-image.tar
+          tested="$(python3 -c "import glob, json; print(json.load(open(glob.glob('evidence/**/image-smoke.json', recursive=True)[0]))['image_digest'])")"
+          test "$(docker image inspect "$tested" --format '{{.Id}}')" = "$tested"
+          echo "TESTED_IMAGE_ID=$tested" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ai-code-review-agent" >> "$GITHUB_ENV"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: imjasonh/setup-crane@feee3b6bb0d4c68370f256a4502498c9227e5c6b # v0.7
+
+      - name: Push and record the registry manifest
+        run: |
+          docker tag "$TESTED_IMAGE_ID" "$IMAGE:$GITHUB_REF_NAME"
+          docker push "$IMAGE:$GITHUB_REF_NAME"
+          digest="$(crane digest "$IMAGE:$GITHUB_REF_NAME")"
+          crane manifest "$IMAGE@$digest" > evidence/registry-manifest.json
+          test "sha256:$(sha256sum evidence/registry-manifest.json | cut -d' ' -f1)" = "$digest"
+          echo "DIGEST=$digest" >> "$GITHUB_ENV"
+
+      - name: Assemble the release record bound to the registry digest
+        run: |
+          uv run python scripts/release_record.py --evidence evidence --commit "$GITHUB_SHA" \
+            --manifest-digest "$DIGEST" --output release-record.json
+          uv run python scripts/release_record.py --evidence evidence --record release-record.json \
+            --manifest evidence/registry-manifest.json --manifest-digest "$DIGEST"
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the image (keyless)
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ env.DIGEST }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Attach the SBOM as a signed attestation
+        run: cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$IMAGE@$DIGEST"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          push-to-registry: true
+
+      - name: Publish the GitHub Release with record and evidence
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tar -czf release-evidence.tar.gz evidence
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag $prerelease \
+            --title "$GITHUB_REF_NAME" \
+            --notes "Image: \`$IMAGE@$DIGEST\` (signed with cosign keyless; SBOM and build provenance attested).
+
+          The attached \`release-record.json\` is **AWAITING_OPERATOR_APPROVAL**. It is not approved and nothing was deployed. Follow docs/RELEASE_GATES.md before deploying this digest." \
+            release-record.json release-evidence.tar.gz sbom.spdx.json

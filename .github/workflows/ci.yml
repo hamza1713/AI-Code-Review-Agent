@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main, master]
   workflow_dispatch:
+  # release.yml reuses every gate below; publish_image hands it the exact smoke-tested image.
+  workflow_call:
+    inputs:
+      publish_image:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,9 +37,11 @@ jobs:
       - run: uv sync --locked --dev
       - name: Complete Python suite including slow tests
         run: uv run pytest -q -o addopts='' --junitxml=evidence/python-${{ matrix.python-version }}.xml tests/
-      - name: Public PR Corpus V2 Benchmark Regression Gate
+      - name: Public PR Corpus V2 drift and quality gates
+        # Fails on any deterministic prediction drift from the committed baseline, and,
+        # once dev labels are adjudicated, on evaluation-runs/quality-thresholds.json.
         if: matrix.python-version == '3.12'
-        run: uv run python scripts/run_public_pr_eval_v2.py --split development
+        run: uv run python scripts/run_public_pr_eval_v2.py --split development --strict
       - run: uv run python scripts/record_gate.py --output evidence/python-${{ matrix.python-version }}.json --artifact evidence/python-${{ matrix.python-version }}.xml
       - uses: actions/upload-artifact@v4
         with:
@@ -105,6 +113,15 @@ jobs:
         run: docker buildx build --load --pull --build-arg COMMIT_SHA="$GITHUB_SHA" --iidfile image-id.txt -t code-review-release:test .
       - name: Authenticate against this exact image
         run: uv run python scripts/smoke_image.py --image "$(cat image-id.txt)" --output evidence/image-smoke.json
+      - name: Export the smoke-tested image for release publication
+        if: ${{ inputs.publish_image }}
+        run: docker save "$(cat image-id.txt)" -o tested-image.tar
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.publish_image }}
+        with:
+          name: tested-image
+          path: tested-image.tar
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -166,6 +183,8 @@ jobs:
           path: frontend/test-results
 
   release-record:
+    # A release run (release.yml) assembles its own record bound to the registry digest.
+    if: ${{ !inputs.publish_image }}
     needs: [python, static, secrets, image-and-recovery, path-security, frontend]
     runs-on: ubuntu-latest
     steps:

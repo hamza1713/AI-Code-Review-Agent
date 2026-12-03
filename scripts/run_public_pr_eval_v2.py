@@ -20,9 +20,17 @@ src_dir = Path(__file__).resolve().parent.parent / "src"
 if str(src_dir) not in sys.path:
     sys.path.insert(0, str(src_dir))
 
+from code_review_agent.eval.adjudication import agreement_report
 from code_review_agent.eval.corpus import (
     capture_predictions,
     score_predictions,
+)
+from code_review_agent.eval.gate import (
+    DEFAULT_THRESHOLDS_PATH,
+    compare_predictions,
+    evaluate_quality_gate,
+    labels_adjudicated,
+    load_thresholds,
 )
 from code_review_agent.review_contracts import ReviewInputSnapshot
 from code_review_agent.reviewer_profile import build_profile
@@ -35,6 +43,8 @@ def run_evaluation(
     corpus_dir: str = "samples/evaluation/public-pr-v2",
     output_dir: str = "evaluation-runs",
     strict_gates: bool = False,
+    update_baseline: bool = False,
+    thresholds_path: str | Path = DEFAULT_THRESHOLDS_PATH,
 ) -> dict:
     corpus_path = Path(corpus_dir).resolve()
     if not corpus_path.exists():
@@ -49,6 +59,8 @@ def run_evaluation(
     splits_to_run = ["development", "held_out"] if split == "all" else [split]
 
     all_scores = {}
+    gate_failures: list[str] = []
+    thresholds = load_thresholds(thresholds_path) if strict_gates else {}
 
     for s in splits_to_run:
         label_file = corpus_path / "labeling" / f"{s}-adjudication.json"
@@ -94,20 +106,35 @@ def run_evaluation(
         num_cases = len(predictions["cases"])
         print(f"✅ Prediction capture finished in {elapsed:.2f}s ({num_cases} PR cases).")
 
-        # Save predictions
+        # Save predictions (read the committed baseline first for the drift gate)
         pred_path = out_dir / f"{s}-{mode}-predictions.json"
+        baseline = (
+            json.loads(pred_path.read_text(encoding="utf-8")) if pred_path.exists() else None
+        )
         pred_path.write_text(json.dumps(predictions, indent=2) + "\n", encoding="utf-8")
         print(f"💾 Captured predictions saved to: {pred_path}")
 
-        # Check if adjudication labels are finalized or unreviewed templates
-        is_adjudicated = False
-        if labels and labels.get("cases"):
-            # Every case must be adjudicated by two reviewers, not just the first.
-            is_adjudicated = all(
-                case.get("status") == "ADJUDICATED"
-                and len({r.strip().lower() for r in case.get("reviewers", []) if r.strip()}) >= 2
-                for case in labels["cases"]
-            )
+        if strict_gates and mode == "deterministic":
+            if baseline is None:
+                gate_failures.append(f"{s}: no committed baseline capture at {pred_path}")
+            else:
+                drift = compare_predictions(baseline, predictions)
+                if drift:
+                    print(f"\nPrediction drift against committed baseline ({len(drift)} changes):")
+                    for line in drift:
+                        print("    " + line)
+                    if update_baseline:
+                        print("    Baseline updated; commit the new predictions file with the change that caused it.")
+                    else:
+                        gate_failures.append(
+                            f"{s}: deterministic predictions drifted from the committed baseline. "
+                            "If intended, rerun with --update-baseline and commit the predictions file."
+                        )
+                else:
+                    print("\nPrediction drift gate: identical to committed baseline.")
+
+        # Every case must be adjudicated by two reviewers, not just the first.
+        is_adjudicated = labels_adjudicated(labels)
 
         if is_adjudicated:
             scores = score_predictions(
@@ -135,12 +162,19 @@ def run_evaluation(
             print(f"  • Verdict Accuracy      : {acc:.1f}%")
 
             if strict_gates:
-                if f1 < 75.0:
-                    print(f"❌ Gate failure: F1 score {f1:.1f}% < 75.0% threshold")
-                    sys.exit(1)
-                if far > 15.0:
-                    print(f"❌ Gate failure: Clean PR false alarm rate {far:.1f}% > 15.0% threshold")
-                    sys.exit(1)
+                reviewer_a = corpus_path / "labeling" / f"{s}-reviewer-a.json"
+                reviewer_b = corpus_path / "labeling" / f"{s}-reviewer-b.json"
+                if reviewer_a.exists() and reviewer_b.exists():
+                    scores["cohort_kappa"] = agreement_report(
+                        json.loads(reviewer_a.read_text(encoding="utf-8")),
+                        json.loads(reviewer_b.read_text(encoding="utf-8")),
+                    )["cohort_kappa"]
+                gate = evaluate_quality_gate(scores, thresholds, adjudicated=True)
+                scores["quality_gate"] = gate.to_dict()
+                print(f"\nQuality gate: {gate.status}")
+                for failure in gate.failures:
+                    print("    FAIL " + failure)
+                    gate_failures.append(f"{s}: {failure}")
         else:
             print("\nℹ️  Adjudication Status: Templates are in UNREVIEWED state awaiting independent human labeling")
             print("    (per EVALUATION_PROTOCOL_V2: Tooling never synthesizes fake human reviewer identities).")
@@ -151,6 +185,8 @@ def run_evaluation(
             print(f"  • Analysis Complete     : {complete_cases}/{num_cases} ({(complete_cases/num_cases)*100:.1f}%)")
             print(f"  • Total Sourced Findings: {total_findings}")
             print(f"  • Mean Latency Per PR   : {elapsed/num_cases:.2f}s")
+            if strict_gates:
+                print("\nQuality gate: AWAITING_LABELS (not enforced until every case is adjudicated)")
             all_scores[s] = {
                 "status": "CAPTURED_AWAITING_INDEPENDENT_LABELS",
                 "cases_captured": num_cases,
@@ -170,6 +206,11 @@ def run_evaluation(
     }
     report_path.write_text(json.dumps(report_data, indent=2) + "\n", encoding="utf-8")
     print(f"\n📁 Saved formal benchmark report to: {report_path}")
+    if gate_failures:
+        print("\nEvaluation gates failed:")
+        for failure in gate_failures:
+            print("    " + failure)
+        sys.exit(1)
     return report_data
 
 
@@ -200,7 +241,17 @@ def main():
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="Exit with non-zero status if quality gates fail",
+        help="Enforce the prediction-drift gate and the labeled quality gate (exit 1 on failure)",
+    )
+    parser.add_argument(
+        "--update-baseline",
+        action="store_true",
+        help="Accept deterministic prediction drift and keep the new capture as the baseline",
+    )
+    parser.add_argument(
+        "--thresholds",
+        default=str(DEFAULT_THRESHOLDS_PATH),
+        help="Quality threshold file used with --strict",
     )
     args = parser.parse_args()
 
@@ -210,6 +261,8 @@ def main():
         corpus_dir=args.corpus,
         output_dir=args.output_dir,
         strict_gates=args.strict,
+        update_baseline=args.update_baseline,
+        thresholds_path=args.thresholds,
     )
 
 

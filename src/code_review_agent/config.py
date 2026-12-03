@@ -55,7 +55,10 @@ elif _google_key and not _gemini_key:
 # If both are set and different, keep them as-is (user knows what they're doing).
 
 # ── 2. Model / token defaults ─────────────────────────────────────────────────
-LLM_MODEL: str = os.getenv("LLM_MODEL", "gemini/gemini-3.6-flash").strip()
+# Pinned GA default; keep .env.example, action.yml, README and models.py in sync
+# (enforced by tests/test_default_model_consistency.py).
+DEFAULT_LLM_MODEL: str = "gemini/gemini-3.8-flash"
+LLM_MODEL: str = os.getenv("LLM_MODEL", DEFAULT_LLM_MODEL).strip()
 DEFAULT_MAX_TOKENS: int = int(os.getenv("MAX_TOKENS", "4096"))
 
 
@@ -122,7 +125,7 @@ def get_ollama_base_url() -> str:
 
 def get_model_name() -> str:
     """Retrieve configured LLM model identifier."""
-    return os.getenv("LLM_MODEL", "gemini/gemini-3.6-flash").strip()
+    return os.getenv("LLM_MODEL", DEFAULT_LLM_MODEL).strip()
 
 
 def get_fallback_model_name() -> str | None:
