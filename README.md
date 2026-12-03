@@ -257,6 +257,7 @@ All settings are environment variables, read at call time. [`.env.example`](.env
 | `GEMINI_API_KEY` | — | Default provider key. Alternatives: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OLLAMA_BASE_URL` |
 | `LLM_MODEL` | `gemini/gemini-3.8-flash` | Provider-prefixed GA model ID. Cheaper GA option: `gemini/gemini-3.1-flash-lite`. Avoid `*-preview` in production |
 | `LLM_FALLBACK_MODEL` | off (`.env.example` suggests `gemini/gemini-3.1-flash-lite`) | Same-provider model used only when the primary still returns HTTP 429/5xx after retries, or is unreachable. Part of the reviewer profile. Recommended |
+| `LLM_FALLBACK_COOLDOWN_SECONDS` | `120` | After a failover, send calls straight to the fallback for this long (0 disables) |
 | `LLM_MAX_RETRIES` | `2` | Retries on HTTP 429/5xx with exponential backoff (1 s, 2 s, …; `Retry-After` honoured), bounded by the request timeout |
 | `MAX_TOKENS` / `LLM_REQUEST_TIMEOUT` | `4096` / `60` (compose) | Response size and per-request timeout |
 | `REVIEW_API_TOKEN` · `REVIEW_REQUIRE_AUTH` | — · `true` | Operator token (≥ 32 characters) for the UI and API. Auth is skipped only when `APP_ENV=development` **and** `REVIEW_REQUIRE_AUTH=false` |

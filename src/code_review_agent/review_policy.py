@@ -26,6 +26,52 @@ def _extract_inline_suggestion_code(fix_recommendation: str) -> str | None:
     return None
 
 
+# A posted comment must describe something that goes wrong, not a preference.
+# Hard signals always count: they name an attack or a concrete runtime failure.
+_HARD_FAILURE = re.compile(
+    r"attacker|inject|exploit|vulnerab|bypass|unauthori[sz]|\bleak|exfiltrat|overwrit"
+    r"|\bcrash|exception|\braises?\b|\w+error\b|undefined|corrupt|data\s+loss"
+    r"|deadlock|\brace\s+condition|\bhangs?\b|infinite\s+loop|denial\s+of"
+    r"|none\s*type|\bnull\b|off-by-one|overflow",
+    re.I,
+)
+# Soft signals ("error", "fails", "incorrect") count only without maintainability framing.
+_SOFT_FAILURE = re.compile(
+    r"errors?\b|incorrect|\bwrong\b|time[sd]?\s*out\b|\bfails?\b|failure|\bbroken\b|regression",
+    re.I,
+)
+# Hedged, preference-style wording seen in model nitpicks on clean real PRs.
+_NIT_FRAMING = re.compile(
+    r"maintainab|readab|clarity|clarif|error[-\s]prone|prone\s+to|fragile|document"
+    r"|simplif|best\s+practice|hard\s+to\s+(?:test|read|follow)|future\s+maintainers",
+    re.I,
+)
+_LOW_SEVERITIES = {"MEDIUM", "LOW", "INFO"}
+
+
+def is_llm_nitpick(finding) -> bool:
+    """A model-only, non-security, low-severity remark that names no concrete failure.
+
+    Real-PR testing showed these (documentation, naming, "clarity for future
+    maintainers") made up most model comments on clean PRs. They stay in the
+    report for humans but are not posted as PR comments. Findings corroborated
+    by a deterministic scanner, security findings and HIGH/CRITICAL findings are
+    never filtered here.
+    """
+    if (finding.analyzer_source or "") != "llm-crew":
+        return False
+    if finding.category == "SECURITY" or finding.cwe:
+        return False
+    if (finding.severity or "").upper() not in _LOW_SEVERITIES:
+        return False
+    text = " ".join(
+        filter(None, [finding.name, finding.description, finding.fix_recommendation])
+    )
+    if _HARD_FAILURE.search(text):
+        return False
+    return bool(_NIT_FRAMING.search(text)) or not _SOFT_FAILURE.search(text)
+
+
 def apply_finding_policy(
     response: ReviewAPIResponse,
     suppressed_fingerprints: set[str] | None = None,
@@ -74,6 +120,10 @@ def apply_finding_policy(
             "review and remediate the flagged code.",
         }:
             reasons.append("NOT_ACTIONABLE")
+        if finding.evidence_provenance.get("anchor") == "UNANCHORED":
+            reasons.append("UNANCHORED_LOCATION")
+        if is_llm_nitpick(finding):
+            reasons.append("LLM_ADVISORY_ONLY")
         if not response.analysis_complete:
             reasons.append("INCOMPLETE_ANALYSIS")
         if suppressed_fingerprints and finding.fingerprint in suppressed_fingerprints:
@@ -121,6 +171,11 @@ def apply_finding_policy(
             else finding.evidence_provenance.get("suggestion_code")
             or _extract_inline_suggestion_code(finding.fix_recommendation)
         )
+        if suggestion_code:
+            from code_review_agent.review_sanitizer import normalize_suggestion
+
+            # A suggestion that cannot compile is dropped; the comment still posts.
+            suggestion_code = normalize_suggestion(suggestion_code, finding.file_path)
         comments.append(
             InlineComment(
                 path=finding.file_path,
