@@ -814,6 +814,31 @@ class PRCodeReviewFlow:
                     self.state.analyzer_status["coverage"] = "TRUNCATED"
                     pr_diff_for_crew += f"\n\n... [{len(ranked_chunks) - 3} lower-risk diff segments omitted from agent prompt] ..."
 
+        # Whole changed functions from the verified head, so the models can follow
+        # a value past the 3-line hunk context. It is PR source, so it goes inside
+        # the same untrusted envelope as the diff, with Trojan Source characters removed.
+        try:
+            from code_review_agent.context_engine.changed_functions import (
+                build_changed_function_context,
+            )
+            from code_review_agent.security.trojan_source import _TROJAN_REGEX
+
+            function_context = build_changed_function_context(
+                self.state.pr_content or "",
+                {
+                    f.path: f.text
+                    for f in getattr(self.state.input_snapshot, "files", None) or []
+                },
+            )
+            if function_context:
+                pr_diff_for_crew = (
+                    f"{pr_diff_for_crew or ''}\n\n{_TROJAN_REGEX.sub('', function_context)}"
+                )
+                self.state.analyzer_status["function_context"] = "COMPLETED"
+        except Exception as context_error:  # context is an aid, never a gate
+            logger.warning(f"Changed-function context unavailable: {context_error}")
+            self.state.analyzer_status["function_context"] = "SKIPPED_ERROR"
+
         try:
             code_review_crew = CodeReviewCrew(repo_root=self.state.repo_root).crew()
             wrapped_diff, canary_token = CanaryPromptProtector.wrap_untrusted_diff(
