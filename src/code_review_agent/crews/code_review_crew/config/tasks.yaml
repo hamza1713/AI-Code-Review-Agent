@@ -77,6 +77,20 @@ review_security:
        hardcoded secrets/API keys (CWE-798), OS command injection (CWE-78),
        insecure deserialization (CWE-502), weak cryptography (CWE-327),
        and Cross-Site Scripting (CWE-79).
+       Framework sinks to trace back to their inputs (use the full changed
+       functions included with the PR content):
+       - Paths (CWE-22): `base / upload.filename`, `os.path.join(base, name)`,
+         `send_file`/`FileResponse`/`open` with a request- or file-supplied name;
+         safe only after `Path(name).name`/`secure_filename` or a resolved
+         `is_relative_to(base)` check.
+       - HTML (CWE-79): `HTMLResponse`, `HttpResponse`, `Markup`, `mark_safe`,
+         `render_template_string` with f-strings or concatenation; safe only when
+         every value is escaped (`html.escape`, `markupsafe.escape`, autoescaped templates).
+       - SQL (CWE-89): `cursor.execute`, `frappe.db.sql`, SQLAlchemy `text()`
+         built by concatenation or f-strings, including WHERE/AND fragments
+         assembled elsewhere; in `text()`, `:name` in user data becomes a bind parameter.
+       - Removed safeguards: a change that deletes escaping, validation,
+         allow-lists or the tests that guarded them reintroduces the defect.
 
     2. Deduplication rule (MANDATORY): If the Security Pattern Findings
        ({sast_context}) contain multiple entries pointing to the same file,
