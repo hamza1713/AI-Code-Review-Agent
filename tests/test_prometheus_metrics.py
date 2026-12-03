@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import secrets
 import time
 
 import pytest
@@ -15,8 +16,9 @@ from code_review_agent.observability.prometheus import (
 )
 from code_review_agent.webhook_server import app
 
-OPERATOR_TOKEN = "prometheus-test-operator-token-0123456789abcdef"
-TENANT_TOKEN = "prometheus-test-tenant-token-0123456789abcdef"
+# Generated per run so no credential-shaped literal lives in the repository.
+OPERATOR_TOKEN = secrets.token_urlsafe(32)
+TENANT_TOKEN = secrets.token_urlsafe(32)
 PATH = "/api/metrics/prometheus"
 
 

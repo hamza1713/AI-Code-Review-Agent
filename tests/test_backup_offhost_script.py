@@ -33,6 +33,7 @@ def _run(env_overrides, *args):
         text=True,
         env=env,
         timeout=60,
+        check=False,
     )
 
 
