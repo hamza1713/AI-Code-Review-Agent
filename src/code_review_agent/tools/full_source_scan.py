@@ -13,7 +13,7 @@ from code_review_agent.path_validation import safe_diff_path
 from code_review_agent.review_contracts import ReviewInputSnapshot
 from code_review_agent.tools.ast_security_scanner import ASTSecurityScanner
 from code_review_agent.tools.bandit_runner import BanditRunner
-from code_review_agent.tools.ruff_tool import RuffRunner
+from code_review_agent.tools.ruff_tool import RuffRunner, review_rule_args
 
 
 def scan_full_source(snapshot: ReviewInputSnapshot, scanner: str) -> list[SastFinding]:
@@ -72,8 +72,7 @@ def scan_full_source(snapshot: ReviewInputSnapshot, scanner: str) -> list[SastFi
                     "-m",
                     "ruff",
                     "check",
-                    "--isolated",
-                    "--no-cache",
+                    *review_rule_args(True),
                     "--output-format=json",
                     folder,
                 ]

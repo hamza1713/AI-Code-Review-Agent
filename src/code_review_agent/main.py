@@ -311,6 +311,7 @@ class PRCodeReviewFlow:
                     self.state.pr_content,
                     root=self.state.repo_root,
                     commit=(self.state.pr_metadata or {}).get("head_sha"),
+                    trusted_upload=self.state.trusted_local_source,
                 )
             if not self.state.context_verified:
                 from code_review_agent.source_snapshot import verified_checkout
@@ -1324,6 +1325,7 @@ class PRCodeReviewFlow:
             )
             self.state.final_answer = (
                 "**INCOMPLETE ANALYSIS — manual review required.**\n\n"
+                + _missing_source_hint(self.state.input_snapshot)
                 + self.state.final_answer
             )
 
@@ -1405,15 +1407,34 @@ class PRCodeReviewFlow:
         return self.state.final_answer
 
 
+def _missing_source_hint(snapshot) -> str:
+    """Tell the user how to get a complete review when full source was missing."""
+    missing = [
+        c.path
+        for c in (getattr(snapshot, "coverage", None) or [])
+        if c.status not in {"AVAILABLE", "DELETED"}
+    ]
+    if not missing:
+        return ""
+    shown = ", ".join(f"`{p}`" for p in missing[:3]) + (", ..." if len(missing) > 3 else "")
+    return (
+        f"Full source was unavailable for {len(missing)} file(s) ({shown}), so the "
+        "Python analyzers could not run. For a complete review, submit a PR URL or a "
+        "ZIP upload, or run the CLI with `--repo-root <checkout>`.\n\n"
+    )
+
+
 def kickoff(
     pr_file_path: str | None = None,
     pr_url: str | None = None,
     raw_diff: str | None = None,
     repo_root: str | None = None,
     sarif_output: str | None = None,
+    trusted_local_source: bool = False,
 ) -> PRCodeReviewFlow:
     """Instantiate and execute the Code Review Flow."""
     flow = PRCodeReviewFlow(tracing=True)
+    flow.state.trusted_local_source = trusted_local_source
     if raw_diff:
         flow.state.pr_content = raw_diff
     if pr_file_path:
@@ -1583,6 +1604,15 @@ def cli_main():
         "--plot", action="store_true", help="Generate flow graph visualization HTML"
     )
     parser.add_argument(
+        "--repo-root",
+        help=(
+            "With --file: local checkout whose working tree contains the diff's "
+            "target files. They are used as full source for the Python analyzers "
+            "(each diff line is verified against them). Without it, a bare diff "
+            "is reviewed as incomplete."
+        ),
+    )
+    parser.add_argument(
         "staged_files",
         nargs="*",
         help=(
@@ -1630,7 +1660,17 @@ def cli_main():
         file_target = args.file or (
             "samples/sql_injection_pr.txt" if not args.pr else None
         )
-        kickoff(pr_file_path=file_target, pr_url=args.pr, sarif_output=args.sarif)
+        if args.repo_root and not Path(args.repo_root).is_dir():
+            parser.error(f"--repo-root is not a directory: {args.repo_root}")
+        if args.repo_root and args.pr:
+            parser.error("--repo-root applies to --file; --pr fetches source itself")
+        kickoff(
+            pr_file_path=file_target,
+            pr_url=args.pr,
+            sarif_output=args.sarif,
+            repo_root=args.repo_root,
+            trusted_local_source=bool(args.repo_root),
+        )
 
 
 if __name__ == "__main__":

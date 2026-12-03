@@ -110,12 +110,14 @@ Open `http://localhost:8000`, enter the operator token if auth is on, pick a pre
 ### CLI
 
 ```bash
-code-review-agent --file change.diff                       # review a diff
+code-review-agent --file change.diff --repo-root .        # review a local diff against your checkout
 code-review-agent --pr owner/repo/pull/42                  # review a GitHub PR (needs GITHUB_TOKEN)
 code-review-agent --file change.diff --sarif results.sarif # export SARIF 2.1.0
 code-review-agent file_a.py file_b.py                      # review files (pre-commit style)
 code-review-agent --doctor                                 # environment diagnostics
 ```
+
+A bare diff has no full source, so the Python analyzers cannot run and the review is marked incomplete (`ESCALATE`, never `APPROVE`). Pass `--repo-root` to use your working tree as the source (every diff line is verified against it), or review a PR with `--pr`.
 
 Other entry points: `review-server`, `review-db` (backup, restore, migrate), `review-pilot` (rollout controls), `eval-benchmarks`, `code-review-mcp`.
 
@@ -254,7 +256,8 @@ All settings are environment variables, read at call time. [`.env.example`](.env
 | `APP_ENV` | `production` | Set `development` for local work; production enables fail-closed checks |
 | `GEMINI_API_KEY` | — | Default provider key. Alternatives: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `OLLAMA_BASE_URL` |
 | `LLM_MODEL` | `gemini/gemini-3.8-flash` | Provider-prefixed GA model ID. Cheaper GA option: `gemini/gemini-3.1-flash-lite`. Avoid `*-preview` in production |
-| `LLM_FALLBACK_MODEL` | off | Same-provider model used only on HTTP 429/5xx or unreachable primary. Part of the reviewer profile |
+| `LLM_FALLBACK_MODEL` | off (`.env.example` suggests `gemini/gemini-3.1-flash-lite`) | Same-provider model used only when the primary still returns HTTP 429/5xx after retries, or is unreachable. Part of the reviewer profile. Recommended |
+| `LLM_MAX_RETRIES` | `2` | Retries on HTTP 429/5xx with exponential backoff (1 s, 2 s, …; `Retry-After` honoured), bounded by the request timeout |
 | `MAX_TOKENS` / `LLM_REQUEST_TIMEOUT` | `4096` / `60` (compose) | Response size and per-request timeout |
 | `REVIEW_API_TOKEN` · `REVIEW_REQUIRE_AUTH` | — · `true` | Operator token (≥ 32 characters) for the UI and API. Auth is skipped only when `APP_ENV=development` **and** `REVIEW_REQUIRE_AUTH=false` |
 | `REVIEW_ALLOWED_REPOSITORIES` | — | `provider:host/owner/repo` allowlist (required in production) |

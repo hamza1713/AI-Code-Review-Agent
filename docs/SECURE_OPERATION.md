@@ -29,7 +29,7 @@ The browser sends `Prefer: respond-async` to `POST /api/review`. The server retu
 
 The queue accepts at most 100 pending jobs. There are two bounded review subprocess slots per application process. Each job has a 180-second wall-clock deadline, including process startup; expiry terminates its host process tree. Browser jobs use one attempt to avoid silently repeating paid reviews; webhook jobs retain their configured retry policy. Shutdown signals active queue workers to stop. After a crash, persisted jobs are recovered by the existing queue recovery mechanism.
 
-The synchronous compatibility endpoint uses the same bounded executor. The streaming endpoint emits only a real waiting state followed by completion/error; it does not invent stage percentages. Provider calls created by the factory have a 45-second request timeout and one retry. A remote provider may still bill work already submitted before local cancellation.
+The synchronous compatibility endpoint uses the same bounded executor. The streaming endpoint emits only a real waiting state followed by completion/error; it does not invent stage percentages. Provider calls created by the factory have a 45-second request timeout and up to `LLM_MAX_RETRIES` retries (default 2) on HTTP 429/5xx, with backoff bounded by that timeout. A remote provider may still bill work already submitted before local cancellation.
 
 The operator gets 30 admitted review submissions per minute. The quota is reserved once at the gateway and is not charged again by the review service. Spoofed forwarding headers cannot create new identities. Direct in-process service callers retain their existing limits unless using explicitly trusted internal parameters.
 

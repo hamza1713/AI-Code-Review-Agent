@@ -103,3 +103,57 @@ class TestSupplyChainScanner:
 """
         findings = SupplyChainAndSlopsquatScanner.scan_diff(diff)
         assert len(findings) == 0
+
+
+def _pyproject_diff(context_before: str, added: str, context_after: str = "") -> str:
+    lines = [f" {line}" for line in context_before.splitlines()]
+    lines += [f"+{line}" for line in added.splitlines()]
+    lines += [f" {line}" for line in context_after.splitlines()]
+    n = len(lines)
+    return (
+        "diff --git a/pyproject.toml b/pyproject.toml\n--- a/pyproject.toml\n+++ b/pyproject.toml\n"
+        f"@@ -1,{n - len(added.splitlines())} +1,{n} @@\n" + "\n".join(lines) + "\n"
+    )
+
+
+class TestPyprojectDependencyContext:
+    """Only dependency specifiers in pyproject.toml are package names (real-PR false positives)."""
+
+    def test_tool_settings_are_not_packages(self):
+        # Werkzeug PR: a Ruff rule code; Starlette PR: a VCS name.
+        diff = _pyproject_diff("[tool.ruff.lint]\nselect = [", '    "ICN",  # flake8-import-conventions', "]")
+        assert SupplyChainAndSlopsquatScanner.scan_diff(diff) == []
+        diff = _pyproject_diff("[tool.hatch.version]", 'vcs = "git"')
+        assert SupplyChainAndSlopsquatScanner.scan_diff(diff) == []
+
+    def test_dependency_arrays_are_still_checked(self):
+        diff = _pyproject_diff("[project]\ndependencies = [", '    "coloarama>=0.4",', "]")
+        assert any(f.rule_id == "SEC-TYPOSQUAT-002" for f in SupplyChainAndSlopsquatScanner.scan_diff(diff))
+
+    def test_inline_dependency_array_and_optional_groups(self):
+        inline = _pyproject_diff("[project]", 'dependencies = ["coloarama", "requests>=2"]')
+        assert any("coloarama" in f.description for f in SupplyChainAndSlopsquatScanner.scan_diff(inline))
+        optional = _pyproject_diff("[project.optional-dependencies]\ndev = [", '    "coloarama",', "]")
+        assert SupplyChainAndSlopsquatScanner.scan_diff(optional)
+        groups = _pyproject_diff("[dependency-groups]\ntest = [", '    "coloarama",', "]")
+        assert SupplyChainAndSlopsquatScanner.scan_diff(groups)
+        build = _pyproject_diff("[build-system]\nrequires = [", '    "coloarama",', "]")
+        assert SupplyChainAndSlopsquatScanner.scan_diff(build)
+
+    def test_poetry_dependency_keys_are_checked_but_python_is_not(self):
+        diff = _pyproject_diff("[tool.poetry.dependencies]", 'python = "^3.11"\ncoloarama = "^0.4"')
+        findings = SupplyChainAndSlopsquatScanner.scan_diff(diff)
+        assert [f.line_number for f in findings] == [3]
+
+    def test_non_dependency_array_with_unknown_table_is_skipped(self):
+        diff = _pyproject_diff("ignore = [", '    "coloarama",', "]")
+        assert SupplyChainAndSlopsquatScanner.scan_diff(diff) == []
+
+    def test_full_source_decides_the_table_when_the_hunk_lacks_it(self):
+        source = '[tool.ruff.lint]\nextend-select = [\n    "B",\n    "ICN",\n]\n'
+        diff = (
+            "diff --git a/pyproject.toml b/pyproject.toml\n--- a/pyproject.toml\n+++ b/pyproject.toml\n"
+            '@@ -3,2 +3,3 @@\n     "B",\n+    "ICN",\n ]\n'
+        )
+        # Without the file, the hunk alone cannot tell; with it, ICN is a lint setting.
+        assert SupplyChainAndSlopsquatScanner.scan_diff(diff, sources={"pyproject.toml": source}) == []

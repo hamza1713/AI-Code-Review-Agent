@@ -752,6 +752,13 @@ class ReviewState(BaseModel):
         default=None,
         description="Target root directory for AST Code Graph indexing (defaults to current dir if None)",
     )
+    trusted_local_source: bool = Field(
+        default=False,
+        description=(
+            "CLI --repo-root only: read full source from the operator's own working tree. "
+            "Every diff line is still verified against those files."
+        ),
+    )
 
 
 # --- Synchronous Review API Schemas ---
