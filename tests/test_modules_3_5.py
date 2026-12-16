@@ -419,13 +419,14 @@ def test_scanner_findings_publish_when_only_the_ai_layer_failed(
     reviewer = build_profile()
     review.reviewer_profile = reviewer
     review.reviewer_profile_id = reviewer.profile_id
+    source = (review.findings[0].snippet + "\n").encode("utf-8")
     review.input_snapshot_hash = build_snapshot(
-        DIFF, "a" * 40, fetch=lambda _: b"result = eval(user_input)\n"
+        DIFF, "a" * 40, fetch=lambda _: source
     ).snapshot_hash
     review.verdict = "ESCALATE"
     client = Mock()
     client.fetch_pull_request_diff.return_value = DIFF
-    client.fetch_source_file.return_value = b"result = eval(user_input)\n"
+    client.fetch_source_file.return_value = source
     client.fetch_pull_request_metadata.return_value = PlatformPRMetadata(
         head_sha="a" * 40, head_ref="feature"
     )
