@@ -6,14 +6,14 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![SARIF](https://img.shields.io/badge/output-SARIF%202.1.0-4A90E2)](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
 
-A self-hosted, **advisory** reviewer for pull requests and diffs. Deterministic static analysis runs first; an LLM crew then reasons over that evidence; a deterministic reconciler and publication policy decide what is reported. Every finding points to a file, a line, a rule or CWE, a reason and a concrete fix.
+A self-hosted, **advisory** reviewer for pull requests and diffs. Deterministic static analysis runs first; an LLM crew then reasons over that evidence; an adversarial verifier challenges every claim the model makes on its own; a deterministic reconciler and publication policy decide what is posted. Every finding points to a file, a line, a rule or CWE, a reason and a concrete fix.
 
 <p align="center">
   <img src="docs/images/05_live_annotated_code.png" alt="Annotated source view with flagged lines, rationale and a suggested fix" width="900" />
 </p>
 
 > [!NOTE]
-> **Project status: ready for a single-team, self-hosted pilot.** The engine, gates, release pipeline and operations tooling are built and tested. Real-world precision and recall have **not** been measured yet: the human labeling of the evaluation corpus is pending. Treat findings as advisory.
+> **Project status: ready for a single-team, self-hosted pilot.** The engine, gates, release pipeline and operations tooling are built and tested. On an informal [benchmark of 20 real public PRs](#real-pr-benchmark), the deterministic layer catches 8 of 10 seeded vulnerabilities with no findings on 11 clean PRs. A formal, human-labelled precision and recall study is still pending. Treat findings as advisory.
 
 ## Contents
 
@@ -21,7 +21,7 @@ A self-hosted, **advisory** reviewer for pull requests and diffs. Deterministic 
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Usage](#usage): Web UI · CLI · REST API · GitHub Action · PR bot · MCP
-- [How it works](#how-it-works)
+- [How it works](#how-it-works) · [What gets posted](#what-gets-posted)
 - [Detection coverage](#detection-coverage)
 - [Configuration](#configuration)
 - [Deployment and operations](#deployment-and-operations)
@@ -43,8 +43,8 @@ This project follows one rule: **prefer deterministic evidence over model opinio
 ## Features
 
 **Analysis**
-- Regex security patterns ([`sast_scanner.py`](src/code_review_agent/tools/sast_scanner.py)) and a Python AST scanner with constant folding and taint tracking ([`ast_security_scanner.py`](src/code_review_agent/tools/ast_security_scanner.py)).
-- Bandit, Ruff and (optional) Semgrep runners.
+- Regex security patterns ([`sast_scanner.py`](src/code_review_agent/tools/sast_scanner.py)) and a Python AST scanner with constant folding and taint tracking ([`ast_security_scanner.py`](src/code_review_agent/tools/ast_security_scanner.py)), including web sinks found on real PRs: client file names joined into paths, unescaped HTML responses and SQL clause fragments built from runtime values.
+- Bandit and Ruff on full source, with project-neutral rules (Ruff runs bugs-only rules, not a style guide; Bandit's `assert` check is skipped in tests). Semgrep is optional.
 - AI-era defect detectors: unawaited coroutines, blocking I/O in `async def`, hollow security stubs, cross-file contract drift ([`ai_code_detectors.py`](src/code_review_agent/tools/ai_code_detectors.py)).
 - Supply-chain checks for hallucinated ("slopsquatted") and typosquatted packages, offline against a bundled list of popular packages ([`supply_chain_scanner.py`](src/code_review_agent/tools/supply_chain_scanner.py)).
 - Trojan Source defence: bidirectional and zero-width Unicode is stripped before any model sees the diff ([`trojan_source.py`](src/code_review_agent/security/trojan_source.py)).
@@ -53,16 +53,19 @@ This project follows one rule: **prefer deterministic evidence over model opinio
 
 **Reasoning**
 - Native HTTP clients for Gemini (default), OpenAI, Anthropic, Groq and Ollama. No CrewAI or LiteLLM dependency.
-- A multi-agent review crew with a bounded tool loop, plus an optional adversarial verifier that tries to disprove findings.
-- Same-provider fallback model (`LLM_FALLBACK_MODEL`) for overloaded primaries.
-- Deterministic reconciler and publication policy that withhold ungrounded, duplicate, suppressed or probationary findings.
+- A multi-agent review crew with a bounded tool loop. It sees the full source of every changed function, not just the diff hunks, inside an untrusted-input envelope.
+- An **adversarial verifier** (on by default) that tries to disprove every model-only finding against the real code. Only findings it agrees with are posted.
+- Optional stronger model for the security stage (`SECURITY_REVIEW_MODEL`).
+- Provider resilience: retries with backoff, a same-provider fallback model, and a cooldown that skips an exhausted primary.
+- Model output is repaired or dropped **per item**: a mis-indented suggestion or a line that's off by two no longer voids the whole review.
 
 **Interfaces**
 - React workbench with live progress (SSE), an annotated code view, a call graph, calibration and labeling views.
 - CLI, REST API, a GitHub Action with SARIF upload, GitHub / GitLab / Bitbucket webhooks with slash commands, and an MCP server.
 
 **Trust and operations**
-- Fail-closed analysis: incomplete analysis can never produce `APPROVE` and withholds comments.
+- Fail-closed analysis: incomplete analysis can never produce `APPROVE`. If only the AI layer is down, deterministic findings are still posted, clearly marked.
+- Model nitpicks (style, "clarity for maintainers") stay in the report but are not posted as PR comments.
 - Calibration loop: developer feedback, human audit sampling and a circuit breaker that puts noisy rules on probation.
 - Durable SQLite job queue with leases, heartbeats and an outbox for provider writes.
 - Signed, digest-pinned container releases; Prometheus metrics and alert rules; encrypted off-host backups.
@@ -110,7 +113,7 @@ Open `http://localhost:8000`, enter the operator token if auth is on, pick a pre
 ### CLI
 
 ```bash
-code-review-agent --file change.diff --repo-root .        # review a local diff against your checkout
+code-review-agent --file change.diff --repo-root .         # review a local diff against your checkout
 code-review-agent --pr owner/repo/pull/42                  # review a GitHub PR (needs GITHUB_TOKEN)
 code-review-agent --file change.diff --sarif results.sarif # export SARIF 2.1.0
 code-review-agent file_a.py file_b.py                      # review files (pre-commit style)
@@ -197,19 +200,37 @@ flowchart LR
     Q --> W["Isolated worker subprocess"]
     W --> I["Ingestion<br/>diff parse, Trojan Source strip, canaries"]
     I --> S["Deterministic scanners<br/>SAST, AST, Bandit, Ruff, Semgrep,<br/>AI defects, supply chain, governance"]
-    S --> X["Context<br/>Tree-Sitter graph, optional RAG"]
-    X --> L["LLM crew<br/>bounded tools, optional verifier"]
-    L --> R["Reconciler + publication policy"]
+    S --> X["Context<br/>changed functions, Tree-Sitter graph, optional RAG"]
+    X --> L["LLM crew<br/>quality + security + synthesis"]
+    L --> V["Adversarial verifier<br/>model-only findings"]
+    V --> R["Reconciler + publication policy"]
     R --> O["JSON · SARIF · advisory comments · telemetry"]
 ```
 
 1. The gateway ([`gateway_security.py`](src/code_review_agent/gateway_security.py)) authenticates the request, bounds its size and checks the repository allowlist.
 2. The review is queued ([`webhook_queue.py`](src/code_review_agent/webhook_queue.py)) and runs in an isolated subprocess with a deadline.
 3. [`PRCodeReviewFlow`](src/code_review_agent/main.py) runs the stages `INGESTION → AST_PRESCAN → SECURITY_SCAN → LLM_REASONING → TEST_SANDBOX → SYNTHESIS`, streamed to the UI over SSE.
-4. [`reconciler.py`](src/code_review_agent/synthesis/reconciler.py) deduplicates and scores findings; [`review_policy.py`](src/code_review_agent/review_policy.py) decides what may be published.
-5. If any required analyzer fails, the result is `analysis_complete: false`, the verdict cannot be `APPROVE`, and comments are withheld. The UI still shows every finding.
+4. Model output is checked item by item ([`review_sanitizer.py`](src/code_review_agent/review_sanitizer.py)). The [adversarial verifier](src/code_review_agent/crews/code_review_crew/adversarial_verifier.py) then challenges every finding no scanner corroborates.
+5. [`reconciler.py`](src/code_review_agent/synthesis/reconciler.py) deduplicates and scores findings; [`review_policy.py`](src/code_review_agent/review_policy.py) decides what may be posted (see below).
 
 Every finding has a stable fingerprint, so it can be explained, suppressed, confirmed or marked as a false positive and tracked across commits (`NEW`, `RESOLVED`, `REGRESSED`, `SUPPRESSED`). More detail: [`docs/ARCHITECTURE_AND_STRUCTURE.md`](docs/ARCHITECTURE_AND_STRUCTURE.md).
+
+## What gets posted
+
+Every candidate finding stays in the JSON response and the UI, with the reasons it was or was not posted. Only findings that pass every rule below become PR comments. The review event is always `COMMENT`, never a merge-blocking status.
+
+| Rule | Withheld with reason |
+| :--- | :--- |
+| Must sit on a changed line, with evidence quoting that line | `NOT_CHANGED_LINE`, `UNGROUNDED_EVIDENCE`, `UNANCHORED_LOCATION` |
+| Must be specific and actionable | `NOT_ACTIONABLE` |
+| A model-only claim must be confirmed by the verifier | `REFUTED_BY_VERIFIER`, `UNVERIFIED_MODEL_FINDING` |
+| A model-only, low-severity style remark is not posted | `LLM_ADVISORY_ONLY` |
+| Suppressed or noisy (probation) rules are not posted | `USER_SUPPRESSED`, `PROBATION_SUPPRESSED` |
+| The analysis must be complete | `INCOMPLETE_ANALYSIS` |
+
+**Incomplete analysis.** If any required stage fails, the verdict is `ESCALATE` (never `APPROVE`) and nothing is posted. The one exception: when **only the AI layer** failed (for example a provider outage) and every deterministic scanner completed on full source, scanner findings are still posted, marked "AI review unavailable". Model-only findings stay withheld in that case. Set `REVIEW_POST_DETERMINISTIC_WHEN_MODEL_UNAVAILABLE=false` for the strict rule.
+
+Scanner findings are never put to a model vote, and suggestions that don't compile are removed while their comment is kept.
 
 ## Detection coverage
 
@@ -218,14 +239,17 @@ Every finding has a stable fingerprint, so it can be explained, suppressed, conf
 | SQL built with f-strings / concatenation | `SEC-SQLI-001` / `SEC-SQLI-002` | CWE-89 | SAST pattern |
 | Plaintext password comparison | `SEC-AUTH-001` | CWE-256 | SAST pattern |
 | Hardcoded secrets | `SEC-SECRET-*` | CWE-798 | SAST pattern |
-| Command injection, path traversal, unsafe deserialization, disabled TLS, permissive file modes | `SEC-00x` | CWE-78/22/502/295/732 | AST scanner |
+| Command injection, path traversal, unsafe deserialization, disabled TLS, permissive file modes | `SEC-CMD-001`, `SEC-PATH-001`, `SEC-DESER-001`, `SEC-TLS-001`, `SEC-PERM-001` | CWE-78/22/502/295/732 | AST scanner |
+| Client- or file-supplied name joined into a path (`tmp_dir / upload.filename`) | `SEC-PATH-002` | CWE-22 | AST scanner |
+| Unescaped value rendered as HTML (`HTMLResponse(f"<p>{msg}</p>")`, `Markup`, `mark_safe`, …) | `SEC-XSS-001` | CWE-79 | AST scanner |
+| SQL clause fragment built from a runtime value (`conditions += " and " + args.get(...)`) | `SEC-SQLI-003` | CWE-89 | AST scanner |
 | Hallucinated / typosquatted package | `SEC-SLOPSQUAT-001` / `SEC-TYPOSQUAT-002` | CWE-1357 | Supply chain |
 | Bidirectional or zero-width Unicode | `SEC-TROJAN-001` | CWE-1076 | Trojan Source |
 | Unawaited coroutine in a condition / blocking I/O in `async def` | `AI-ASYNC-001` / `AI-ASYNC-002` | — | AI defects |
 | Hollow security stub | `AI-STUB-001` | — | AI defects |
 | Cross-file arity or contract drift | `AI-CONTRACT-001` | CWE-628 | Code graph |
 
-Bandit's `assert_used` (B101) is not reported for test files, because pytest uses `assert` by design. Regex findings are marked `HEURISTIC` evidence.
+Bandit's `assert_used` (B101) and the signature-change rule (`ARCH-SIG-001`) skip test modules, because pytest uses `assert` and injects test parameters by design. `pyproject.toml` entries count as packages only inside dependency tables. Regex findings are marked `HEURISTIC` evidence.
 
 | Capability | Languages |
 | :--- | :--- |
@@ -265,6 +289,7 @@ All settings are environment variables, read at call time. [`.env.example`](.env
 | `REVIEW_DATA_POLICY` | — | Operator-approved models and repositories; model calls are refused without it in production |
 | `GITHUB_TOKEN` · `GITHUB_WEBHOOK_SECRET` · `BOT_GITHUB_LOGIN` | — | Fetch PRs, verify webhooks, identify the bot. GitLab and Bitbucket equivalents exist |
 | `REVIEW_ENABLE_POSTING` | `false` | Allow advisory PR comments |
+| `REVIEW_POST_DETERMINISTIC_WHEN_MODEL_UNAVAILABLE` | `true` | If only the AI layer failed, still post deterministic scanner findings (marked; never an approval). `false` restores the strict rule |
 | `REVIEW_ENABLE_REMEDIATION` · `REVIEW_ENABLE_EXPERIMENTAL_TESTS` | `false` | Disabled by design in production |
 | `REVIEW_ENABLE_ADVERSARIAL_VERIFIER` | `true` | Challenge model-only findings; only ones the verifier agrees with are posted. Scanner findings are never put to a model vote |
 | `SECONDARY_REVIEW_MODEL` · `SECURITY_REVIEW_MODEL` | — | Optional critic model for the verifier, and an optional stronger model for the security stage (backed up by `LLM_MODEL` on the same provider). Both need data-policy approval in production |
@@ -348,7 +373,8 @@ Runbooks: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) (backup, restore, rollback,
 | Webhook HMAC or token verification | `*_WEBHOOK_SECRET` | Required for webhooks |
 | Repository and host allowlist | `REVIEW_ALLOWED_REPOSITORIES`, `REVIEW_ALLOWED_HOSTS` | Required in production |
 | Model and data-transfer approval | `REVIEW_DATA_POLICY`, [`DATA_TRANSFER_POLICY.md`](docs/DATA_TRANSFER_POLICY.md) | Required in production |
-| Prompt-injection hardening | Trojan Source stripping, canary-tagged untrusted input | On |
+| Prompt-injection hardening | Trojan Source stripping, canary-tagged untrusted input (diff and function context) | On |
+| Model claims verified before posting | Adversarial verifier; scanner evidence never put to a model vote | On |
 | Request size and time limits | Gateway middleware | On |
 | Advisory only | `COMMENT` reviews; no merge-blocking statuses | Always |
 | Posting, remediation, sandbox execution | `REVIEW_ENABLE_*` | Off |
@@ -371,7 +397,23 @@ CI enforces two gates on the 20 development PRs ([`run_public_pr_eval_v2.py --st
 - **Quality.** Once the corpus is adjudicated by two independent reviewers plus an adjudicator, precision and the false-alarm rate on clean PRs must meet the owner-set limits in [`quality-thresholds.json`](evaluation-runs/quality-thresholds.json). Until then the gate reports `AWAITING_LABELS`.
 
 > [!WARNING]
-> The synthetic suite's 100% scores are regression checks, not a quality claim. No real-world precision or recall is published until the human labels exist. See [`docs/EVALUATION_PROTOCOL_V2.md`](docs/EVALUATION_PROTOCOL_V2.md) and [`docs/LABELING_GUIDE.md`](docs/LABELING_GUIDE.md).
+> The synthetic suite's 100% scores are regression checks, not a quality claim. See [`docs/EVALUATION_PROTOCOL_V2.md`](docs/EVALUATION_PROTOCOL_V2.md) and [`docs/LABELING_GUIDE.md`](docs/LABELING_GUIDE.md) for the formal method.
+
+### Real-PR benchmark
+
+An informal benchmark guided the recent quality work. It ran through the real review service, with verified full-source snapshots:
+- **9 real security fixes** from public Python projects, reversed so the diff reintroduces the original bug (10 defects: YAML deserialization, command injection, a hardcoded password, path traversal, XSS, SQL injection);
+- **11 recent merged PRs** from Rich, Click, Starlette, pytest, Black and Werkzeug.
+
+| | First run | Current |
+| :--- | :--- | :--- |
+| Seeded vulnerabilities caught by the deterministic layer | 4 / 10 | **8 / 10** |
+| Clean PRs with any deterministic finding | 4 / 11 | **0 / 11** |
+| AI crew results kept (not discarded by guardrails) | 0 / 20 | completes when the provider is healthy |
+| Clean PRs with a posted AI comment (completed runs) | 3 / 11 | **0 / 7** |
+| Posted AI-run findings that were correct (completed runs) | — | **4 / 4** |
+
+The two remaining misses are a subtle SQLAlchemy `text()` bind-parameter injection and an unvalidated file extension. Caveats: 20 PRs is small, one reviewer judged the results, and reversed fixes stand in for real vulnerable PRs. The AI-layer numbers depend on provider capacity: several runs hit Gemini 429 and 503 errors on the test key.
 
 ## Development
 
@@ -420,6 +462,9 @@ src/code_review_agent/
   webhook_queue.py         durable SQLite queue and outbox
   tools/                   SAST, AST, Bandit, Ruff, Semgrep, supply chain, AI defects
   crews/code_review_crew/  agents, tasks, guardrails, tool registry, verifier
+  review_policy.py         what may be posted, and why not
+  review_sanitizer.py      per-item repair of model output
+  context_engine/          code graph, changed-function context, optional RAG
   synthesis/               deterministic reconciler
   calibration/ eval/ governance/ observability/ platform/ security/ ...
 frontend/                  React workbench (src/) and committed build (dist/)
@@ -446,8 +491,9 @@ docs/                      architecture, operations, security and evaluation doc
 
 ## Limitations
 
-- **Quality is unmeasured.** The labeling and scoring tooling is ready; the human labels are not.
-- **Python-first.** Deep analysis (AST, Bandit, Ruff, test generation) is Python only. Other languages get regex SAST, governance rules and the code graph.
+- **No formal quality study yet.** The [real-PR benchmark](#real-pr-benchmark) is informal; the labeling and scoring tooling for a human-labelled study is ready, but the labels are not.
+- **Python-first.** Deep analysis (AST, Bandit, Ruff, test generation) is Python only. Other languages, including TypeScript, get regex SAST, governance rules and the code graph.
+- **The AI layer depends on provider capacity.** Rate limits or overloads leave model findings unverified, so they aren't posted. A small verifier model can also refute real but subtle bugs, so set `SECONDARY_REVIEW_MODEL` to a stronger model.
 - **Regex findings are heuristic** and can be false positives.
 - **Single node.** SQLite queue, one worker process. Tenant isolation covers the job queue only; calibration, suppression, pilot and telemetry data are shared, so run separate deployments for mutually untrusted teams.
 - **One shared operator token.** There are no per-user accounts, roles or SSO yet. GitHub access uses a token, not a GitHub App.
@@ -461,7 +507,10 @@ docs/                      architecture, operations, security and evaluation doc
 - [x] Trust and operations: shadow mode, calibration loop, circuit breaker, telemetry
 - [x] Security audit closure (K1–K17), credential-bound tenancy, labeling workbench
 - [x] Pilot readiness: GA default model, CI drift and quality gates, signed GHCR releases, Prometheus alerts, encrypted off-host backups
-- [ ] Measured quality: label the 20 development PRs, publish precision and false-alarm rate with intervals, set CI thresholds
+- [x] Real-PR quality work: AI output no longer discarded wholesale, per-item repair, accurate anchoring, nitpick filter, adversarial verification, new web-sink rules, whole-function context, posting during AI outages
+- [ ] Deep analysis for TypeScript/JavaScript
+- [ ] Larger benchmark (200+ PRs), CI gate on its numbers, comparison with other review tools
+- [ ] Measured quality: label the development PRs, publish precision and false-alarm rate with intervals, set CI thresholds
 - [ ] Shadow pilot on 1–3 real repositories
 - [ ] Multi-customer readiness: GitHub App, per-user auth and roles, tenant-scoped stores, Postgres queue
 
