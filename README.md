@@ -119,7 +119,9 @@ code-review-agent --doctor                                 # environment diagnos
 
 A bare diff has no full source, so the Python analyzers cannot run and the review is marked incomplete (`ESCALATE`, never `APPROVE`). Pass `--repo-root` to use your working tree as the source (every diff line is verified against it), or review a PR with `--pr`.
 
-Other entry points: `review-server`, `review-db` (backup, restore, migrate), `review-pilot` (rollout controls), `eval-benchmarks`, `code-review-mcp`.
+The parser recognizes `diff --git` at the start of a header line. Strings containing that text inside a hunk stay attached to the original file, including in generated bundles and test fixtures. Malformed headers and unsafe paths still stop the review.
+
+Other entry points include `review-server`, `review-db` (backup, restore, migrate and legacy browser cleanup), `review-pilot` (rollout controls), `eval-benchmarks` and `code-review-mcp`.
 
 ### REST API
 
@@ -129,7 +131,14 @@ curl -X POST http://localhost:8000/api/review \
   -F "raw_diff=<samples/benchmarks/sql_injection.diff"
 ```
 
-`/api/review` accepts `raw_diff`, `pr_url`, `file` or `zip_file`. Send `Prefer: respond-async` to queue the job and poll `/jobs/{id}`.
+`/api/review` accepts one of `raw_diff`, `pr_url`, `file` or `zip_file`. Send `Prefer: respond-async` to queue the job. The API returns HTTP 202 with a `job_id` and a `Location` header.
+
+| When polling `GET /jobs/{id}` | What to do |
+| --- | --- |
+| `QUEUED`, `PROCESSING` or `RETRYING` | Keep polling the same job. Resubmitting can incur another model charge. |
+| `COMPLETED` with a result | Check `result.analysis_complete` before interpreting the findings. |
+| `result_expired: true` | The result and SARIF endpoints return HTTP 410. Submit a new review if needed. |
+| `FAILED` or `CANCELLED` | Check the job status and resubmit if appropriate. Browser jobs cannot be restarted through provider reconciliation. |
 
 | Endpoint | Purpose |
 | :--- | :--- |
@@ -143,7 +152,9 @@ Everything under `/api/` and `/jobs`, plus `/metrics` and the OpenAPI docs, requ
 
 ### GitHub Action
 
-Track the step outputs `analysis_complete`, `reason` and `failed_stages`. A missing or false completion requires human review even when the SARIF upload succeeds. The job summary is advisory. Production model use still requires a trusted runner-side approval file at `REVIEW_DATA_POLICY`.
+**A successful workflow can still report incomplete analysis.** Check the job summary and the step outputs `analysis_complete`, `reason` and `failed_stages`. If completion is missing or false, review the change manually. A SARIF upload can succeed with static findings alone.
+
+In production, configure `REVIEW_DATA_POLICY` on the runner to point to a trusted, operator-approved file outside the PR checkout. Without a current approval covering the repository and model, the reviewer refuses the model call. See the [data transfer policy](docs/DATA_TRANSFER_POLICY.md).
 
 ```yaml
 on:
@@ -159,11 +170,15 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v4
-      - uses: hamza1713/AI-Code-Review-Agent@<release-tag-or-commit-sha>  # pin; avoid @main
+      - id: review
+        uses: hamza1713/AI-Code-Review-Agent@<release-tag-or-commit-sha>  # pin; avoid @main
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           sarif_output: code-review-results.sarif
+      - name: Flag incomplete coverage for a human reviewer
+        if: always() && steps.review.outputs.analysis_complete != 'true'
+        run: echo "::warning::Review incomplete. Check the job summary and review manually."
 ```
 
 Inputs: `gemini_api_key`, `github_token`, `llm_model` (default `gemini/gemini-3.8-flash`), `sarif_output`, `sarif_category`. Findings appear in GitHub code scanning. This repository reviews its own PRs with [`ai-code-review.yml`](.github/workflows/ai-code-review.yml).
@@ -329,6 +344,12 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
 ```
 
 Set `REVIEW_METRICS_TOKEN_FILE` to a file holding the operator token. Point `REVIEW_ALERTMANAGER_CONFIG` at a copy of [`deploy/monitoring/alertmanager.yml`](deploy/monitoring/alertmanager.yml) with your real webhook. [`alerts.yml`](deploy/monitoring/alerts.yml) covers the thresholds in [`docs/OPERATIONS.md`](docs/OPERATIONS.md), and CI unit-tests the rules with `promtool`. Disk and OOM alerts need a host exporter.
+
+### Upgrading an existing installation
+
+1. Keep posting off. Reviewer profile v2 records the verifier mode and critic selection. Start a fresh [shadow cohort](docs/PILOT_RUNBOOK.md) before enabling advisory comments.
+2. Set the same `REVIEW_BROWSER_RESULT_TTL_SECONDS` on the API and workers. New browser results expire 24 hours after completion by default. The timer covers results that can include the full diff.
+3. Older terminal jobs may still contain their original uploads. Follow the [offline backup and cleanup procedure](docs/OPERATIONS.md#browser-review-retention) before running `review-db scrub-browser-inputs`. Protect the backup as source code.
 
 ### Backups
 
