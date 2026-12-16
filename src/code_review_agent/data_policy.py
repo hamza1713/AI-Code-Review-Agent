@@ -7,11 +7,13 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 
+from code_review_agent.config import deployment_mode
+
 _repository: ContextVar[str] = ContextVar("review_repository", default="local-upload")
 
 
 def production() -> bool:
-    return os.getenv("APP_ENV", "production").lower() == "production"
+    return deployment_mode() == "production"
 
 
 @contextmanager

@@ -636,7 +636,7 @@ class ReviewState(BaseModel):
     """State tracked across the entire CrewAI Flow lifecycle."""
 
     tenant_id: str = Field(default="default", description="Tenant identifier for multi-tenant isolation")
-    zdr_enforced: bool = Field(default=True, description="Whether Zero Data Retention is enforced")
+    zdr_enforced: bool = Field(default=False, description="Legacy flag, never proof of erasure")
     analysis_mode: Literal["deterministic", "model", "combined"] = "combined"
     evaluation_mode: bool = False
     context_verified: bool = False
@@ -792,7 +792,7 @@ class ReviewAPIResponse(BaseModel):
     )
     zdr_attestation: dict[str, Any] | None = Field(
         default=None,
-        description="Zero Data Retention and ephemeral quarantine attestation",
+        description="Workspace and retention policy disclosures",
     )
 
     reviewer_profile: ReviewerProfile | None = None

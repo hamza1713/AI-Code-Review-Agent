@@ -10,6 +10,24 @@ Required settings: `REVIEW_IMAGE` (approved registry reference including `@sha25
 
 The application runs as UID/GID 10001 with a read-only application filesystem. The data volume is writable; `/tmp` is bounded ephemeral storage. Never mount the host Docker socket. Generated-code execution is disabled without an independently reviewed immutable sandbox image and its isolation tests. There is no host-execution fallback.
 
+## Browser review retention
+
+Set `REVIEW_BROWSER_RESULT_TTL_SECONDS` on the API and worker to the same value (default 86400 seconds, range 1–31536000). The current setting applies to managed results from the time of completion. Reducing it can expire existing results. Increasing it cannot recover deleted data. Restart after configuration changes.
+
+The queue clears uploaded input on completion, final failure, exhausted lease or cancellation. Retryable attempts retain input. Results can contain source and remain available for reconnect during the retention window. Expired results are hidden from job detail and list responses. Result and SARIF requests return 410. An active worker clears expired result JSON during its periodic sweep. Stopped workers, locks and outages can delay removal. Submit a fresh review if needed. Browser jobs cannot be resumed via the provider reconciliation endpoint.
+
+### Upgrade and restore
+
+Legacy terminal browser jobs with retained inputs require explicit cleanup. Inspect the approved retention policy and restore procedure before upgrading. Stop the application and all standalone workers. On the host with the matching release installed, use a new, protected backup destination each time.
+
+```sh
+review-db scrub-browser-inputs --database /data/review.db --file /protected/pre-scrub.db
+```
+
+The command holds application and migration locks, creates and integrity-checks a backup, then replaces terminal browser inputs with an empty object. This also enrolls completed results in expiry based on their original timestamps. It preserves pending inputs, webhook jobs, receipts, evidence and pilot records. A failed backup aborts cleanup. Rehearse on a restored copy first. Check the reported count, restart with posting off and verify expired results are unavailable. Repeat after restoring a legacy backup before serving requests.
+
+Treat backups and WAL files as source. Encrypt the backup using the approved host procedure and expire it on schedule. Logical cleanup cannot guarantee physical erasure. Retain uncertain provider intents until reconciled. No other store inherits this timer.
+
 ## Login and permissions
 
 The browser starts at operator login. Credentials stay in memory; refresh or logout requires another login. An opaque saved job ID can reconnect only after authentication. API, job, metrics and documentation routes require the operator token. `/`, static assets, and minimal health responses are public. Webhooks use their separate provider signature/secret.

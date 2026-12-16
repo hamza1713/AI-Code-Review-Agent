@@ -1,5 +1,7 @@
 # HANDOFF_CONTEXT: AI Code Review Agent
 
+> Historical snapshot. The original PDF and dated claims describe an earlier build. Use the [current evidence register](../docs/RELEASE_EVIDENCE.md) for verification defaults, storage and release decisions.
+
 > Written for an AI coding agent that has never seen this repo. First written against `ac4f4ac` on 2026-12-01; updated against `main` `56d4b42` (PRs #5–#9 merged) on 2026-12-03. `[ASSUMPTION]` marks anything not verified in code. All paths are relative to the repo root.
 
 ## 1. Project Purpose

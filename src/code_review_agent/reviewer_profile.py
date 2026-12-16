@@ -8,10 +8,12 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from code_review_agent.config import (
+    explicit_verifier_model,
     get_fallback_model_name,
     get_max_tokens,
     get_model_name,
     get_ollama_base_url,
+    verifier_enabled,
 )
 from code_review_agent.review_contracts import ReviewerProfile
 
@@ -43,7 +45,9 @@ def build_profile(
     rules_hash = (
         hashlib.sha256(rules.read_bytes()).hexdigest() if rules.is_file() else "NONE"
     )
+    critic = explicit_verifier_model()
     return ReviewerProfile(
+        schema_version=2,
         application_commit=os.getenv("REVIEW_DEPLOYED_COMMIT")
         or os.getenv("REVIEW_SOURCE_COMMIT")
         or os.getenv("GITHUB_SHA")
@@ -53,6 +57,9 @@ def build_profile(
         prompt_hashes=prompts,
         scanner_versions=scanners,
         configuration={
+            "verifier_enabled": verifier_enabled(),
+            "verifier_model": critic or get_model_name(),
+            "verifier_explicit": critic is not None,
             "python_runtime": platform.python_version(),
             "pricing_sha256": hashlib.sha256(
                 os.getenv("REVIEW_MODEL_PRICING_JSON", "{}").encode()
@@ -93,7 +100,8 @@ def build_profile(
 def same_implementation(profile: ReviewerProfile) -> bool:
     current = build_profile()
     return (
-        current.application_commit == profile.application_commit
+        current.schema_version == profile.schema_version
+        and current.application_commit == profile.application_commit
         and current.model == profile.model
         and current.generation_settings == profile.generation_settings
         and current.prompt_hashes == profile.prompt_hashes

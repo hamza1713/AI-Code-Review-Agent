@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from code_review_agent.config import logger
+from code_review_agent.config import browser_result_ttl_seconds, logger
 from code_review_agent.tenancy import get_current_tenant, normalize_tenant_id
 
 
@@ -88,6 +88,7 @@ class WebhookJobQueue:
         self, db_path: str | None = None, *, _migration_lock_held: bool = False
     ):
         target = db_path or os.getenv("QUEUE_DB_PATH") or "webhook_jobs.db"
+        self.result_ttl = browser_result_ttl_seconds()
         self.db_path = Path(target).resolve()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._local = threading.local()
@@ -523,6 +524,7 @@ class WebhookJobQueue:
             cursor = conn.execute(
                 """UPDATE webhook_jobs SET status='COMPLETED',locked_at=NULL,
                 lease_expires_at=NULL,current_stage='COMPLETED',stage_progress=1,updated_at=?,
+                payload_json=CASE WHEN job_kind='browser' THEN '{}' ELSE payload_json END,
                 review_result_json=? WHERE job_id=? AND claim_token=? AND status='PROCESSING'
                 AND lease_expires_at>?""",
                 (time.time(), result_json, job_id, claim_token, time.time()),
@@ -558,6 +560,12 @@ class WebhookJobQueue:
                 if retryable and row["attempts"] < row["max_retries"]
                 else "FAILED"
             )
+            if row["job_kind"] == "browser":
+                # Browser reviews have no provider writes. Never persist exception
+                # text here, since parser/provider errors may echo an upload.
+                if status == "RECONCILIATION_REQUIRED":
+                    status = "FAILED"
+                message = "Browser review interrupted" if status == "RETRYING" else "Browser review failed"
             delay = min(
                 (base_delay if base_delay is not None else 5)
                 * 2 ** (row["attempts"] - 1),
@@ -565,8 +573,9 @@ class WebhookJobQueue:
             )
             conn.execute(
                 """UPDATE webhook_jobs SET status=?,last_error=?,locked_at=NULL,
+                payload_json=CASE WHEN job_kind='browser' AND ?='FAILED' THEN '{}' ELSE payload_json END,
                 lease_expires_at=NULL,scheduled_at=?,updated_at=? WHERE job_id=? AND claim_token=?""",
-                (status, message, now + delay, now, job_id, claim_token),
+                (status, message, status, now + delay, now, job_id, claim_token),
             )
             return True
 
@@ -581,6 +590,7 @@ class WebhookJobQueue:
         query = """
             UPDATE webhook_jobs
             SET status = 'CANCELLED',
+                payload_json = CASE WHEN job_kind='browser' THEN '{}' ELSE payload_json END,
                 last_error = ?,
                 locked_at = NULL,
                 lease_expires_at = NULL,
@@ -608,12 +618,34 @@ class WebhookJobQueue:
             cursor = conn.execute(
                 """UPDATE webhook_jobs SET
                 status=CASE WHEN attempts>=max_retries THEN 'FAILED' ELSE 'RETRYING' END,
+                payload_json=CASE WHEN job_kind='browser' AND attempts>=max_retries
+                                  THEN '{}' ELSE payload_json END,
                 last_error='Expired worker lease',locked_at=NULL,lease_expires_at=NULL,claim_token=NULL,
                 scheduled_at=?,updated_at=? WHERE status='PROCESSING'
                 AND COALESCE(lease_expires_at,locked_at+300,updated_at+300) <= ?""",
                 (now, now, now),
             )
             return cursor.rowcount
+
+    def expire_browser_results(self) -> int:
+        """Scrub terminal results. Older jobs with unsanitized inputs need operator review."""
+        with self._get_connection() as conn:
+            return conn.execute(
+                """UPDATE webhook_jobs SET review_result_json=NULL
+                   WHERE job_kind='browser' AND status='COMPLETED' AND payload_json='{}'
+                   AND review_result_json IS NOT NULL AND updated_at<=?""",
+                (time.time() - self.result_ttl,),
+            ).rowcount
+
+    def _decode_result(self, job: dict[str, Any]) -> None:
+        raw = job.pop("review_result_json")
+        # Enforce expiry even if the worker is stopped or the last sweep failed.
+        if job.pop("managed_result") and (
+            raw is None or job["updated_at"] <= time.time() - self.result_ttl
+        ):
+            job["result_expired"] = True
+            raw = None
+        job["result"] = json.loads(raw) if raw else None
 
     def get_job(self, job_id: str, tenant_id: str | None = None) -> dict[str, Any] | None:
         """Retrieve details of a single job including parsed review result with optional tenant isolation."""
@@ -623,6 +655,7 @@ class WebhookJobQueue:
                 """
                 SELECT job_id, pr_identifier, status, attempts, max_retries, last_error,
                        created_at, updated_at, review_result_json, job_kind, worker_id,
+                       (job_kind='browser' AND status='COMPLETED' AND payload_json='{}') AS managed_result,
                        priority, scheduled_at, current_stage, stage_progress, tenant_id
                 FROM webhook_jobs
                 WHERE job_id = ?
@@ -636,8 +669,7 @@ class WebhookJobQueue:
             if tenant_id and tenant_id != "*":
                 if res.get("tenant_id") and res["tenant_id"] != normalize_tenant_id(tenant_id):
                     return None
-            result_json = res.pop("review_result_json", None)
-            res["result"] = json.loads(result_json) if result_json else None
+            self._decode_result(res)
             return res
 
     def list_jobs(
@@ -653,6 +685,7 @@ class WebhookJobQueue:
             query = """
                 SELECT job_id, pr_identifier, status, attempts, max_retries, last_error,
                        created_at, updated_at, review_result_json, job_kind, worker_id,
+                       (job_kind='browser' AND status='COMPLETED' AND payload_json='{}') AS managed_result,
                        priority, scheduled_at, current_stage, stage_progress, tenant_id
                 FROM webhook_jobs
             """
@@ -676,8 +709,7 @@ class WebhookJobQueue:
             rows = []
             for r in cursor.fetchall():
                 d = dict(r)
-                result_json = d.pop("review_result_json", None)
-                d["result"] = json.loads(result_json) if result_json else None
+                self._decode_result(d)
                 rows.append(d)
             return rows
 
@@ -793,9 +825,13 @@ class WebhookWorker:
         current_sleep = 0.2
         max_sleep = 5.0
 
+        next_expiry_sweep = 0.0
         while self._running:
             self.last_loop_at = time.monotonic()
             try:
+                if self.last_loop_at >= next_expiry_sweep:
+                    self.queue.expire_browser_results()
+                    next_expiry_sweep = self.last_loop_at + 60
                 if not self._semaphore.acquire(timeout=0.2):
                     continue
                 try:
@@ -874,7 +910,7 @@ class WebhookWorker:
                     cancel_event=cancelled,
                     timeout=float(os.getenv("REVIEW_JOB_TIMEOUT", "900")),
                 )
-            if hasattr(result, "model_dump"):
+            if result is not None and hasattr(result, "model_dump"):
                 result = result.model_dump()
             self.queue.complete_job(
                 job_id, json.dumps(result, default=str), claim_token=token
@@ -1112,7 +1148,8 @@ def execute_platform_review(payload, pr_identifier, job_id=None, claim_token=Non
     eligible = {
         f.fingerprint
         for f in response.findings
-        if not f.publication_reasons
+        if f.fingerprint
+        and not f.publication_reasons
         and f.fingerprint not in suppressed
         and not any(f.fingerprint and f.fingerprint in body for body in prior_bodies)
     }
@@ -1165,7 +1202,7 @@ def execute_platform_review(payload, pr_identifier, job_id=None, claim_token=Non
                 or finding.publication_reasons
             ):
                 continue
-            comment = next(
+            published_comment: dict[str, Any] = next(
                 (
                     c
                     for c in published_comments
@@ -1184,7 +1221,7 @@ def execute_platform_review(payload, pr_identifier, job_id=None, claim_token=Non
                 host=host,
                 head_sha=meta.head_sha,
                 provider_review_id=receipt["id"],
-                provider_comment_id=comment.get("id", ""),
+                provider_comment_id=published_comment.get("id", ""),
                 evidence_grade=finding.evidence_grade,
                 evidence_provenance=finding.evidence_provenance,
                 claim_title=finding.name,

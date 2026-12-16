@@ -114,6 +114,27 @@ test('refresh reconnects to the saved review without resubmitting', async ({ pag
   await expect(page.getByRole('button', { name: /Security findings/ })).toBeVisible();
 });
 
+test('workspace loads without third-party font requests', async ({ page }) => {
+  const fonts: string[] = [];
+  page.on('request', request => {
+    if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(new URL(request.url()).hostname)) {
+      fonts.push(request.url());
+    }
+  });
+  await connect(page);
+  expect(fonts).toEqual([]);
+});
+
+test('expired review clears the saved job and prompts for resubmission', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('review-job-id', 'job_expired'));
+  await page.route('**/jobs/job_expired', route => route.fulfill({
+    json: { status: 'COMPLETED', result: null, result_expired: true },
+  }));
+  await connect(page);
+  await expect(page.getByText(/This review result expired/).first()).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('review-job-id'))).toBeNull();
+});
+
 test('copy failures are visible instead of claiming success', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('denied'); } } }));
   await connect(page);

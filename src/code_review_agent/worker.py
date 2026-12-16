@@ -43,6 +43,9 @@ def run_worker():
         default=os.getenv("QUEUE_DB_PATH", "webhook_jobs.db"),
         help="Path to the shared SQLite queue database file",
     )
+    from code_review_agent.config import deployment_mode
+
+    deployment_mode()
     args = parser.parse_args()
 
     logger.info(

@@ -6,14 +6,14 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![SARIF](https://img.shields.io/badge/output-SARIF%202.1.0-4A90E2)](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
 
-A self-hosted, **advisory** reviewer for pull requests and diffs. Deterministic static analysis runs first; an LLM crew then reasons over that evidence; a deterministic reconciler and publication policy decide what is reported. Every finding points to a file, a line, a rule or CWE, a reason and a concrete fix.
+A self-hosted, **advisory** reviewer for pull requests and diffs. Deterministic static analysis runs first; an LLM crew then reasons over that evidence; a deterministic reconciler and publication policy decide what is reported. Publication checks the changed line, evidence and proposed fix. Private reports can include withheld candidates.
 
 <p align="center">
   <img src="docs/images/05_live_annotated_code.png" alt="Annotated source view with flagged lines, rationale and a suggested fix" width="900" />
 </p>
 
 > [!NOTE]
-> **Project status: ready for a single-team, self-hosted pilot.** The engine, gates, release pipeline and operations tooling are built and tested. Real-world precision and recall have **not** been measured yet: the human labeling of the evaluation corpus is pending. Treat findings as advisory.
+> **Single-team pilot candidate.** Start with public fixtures. Before accepting private code, verify transfer terms, storage, recovery and alert delivery on the intended host. Real-world precision and recall await human labels. See the [release evidence register](docs/RELEASE_EVIDENCE.md).
 
 ## Contents
 
@@ -53,7 +53,7 @@ This project follows one rule: **prefer deterministic evidence over model opinio
 
 **Reasoning**
 - Native HTTP clients for Gemini (default), OpenAI, Anthropic, Groq and Ollama. No CrewAI or LiteLLM dependency.
-- A multi-agent review crew with a bounded tool loop, plus an optional adversarial verifier that tries to disprove findings.
+- A multi-agent review crew with a bounded tool loop, plus a default-on verifier for model-only findings. The verifier can reuse the primary model.
 - Same-provider fallback model (`LLM_FALLBACK_MODEL`) for overloaded primaries.
 - Deterministic reconciler and publication policy that withhold ungrounded, duplicate, suppressed or probationary findings.
 
@@ -119,7 +119,9 @@ code-review-agent --doctor                                 # environment diagnos
 
 A bare diff has no full source, so the Python analyzers cannot run and the review is marked incomplete (`ESCALATE`, never `APPROVE`). Pass `--repo-root` to use your working tree as the source (every diff line is verified against it), or review a PR with `--pr`.
 
-Other entry points: `review-server`, `review-db` (backup, restore, migrate), `review-pilot` (rollout controls), `eval-benchmarks`, `code-review-mcp`.
+The parser recognizes `diff --git` at the start of a header line. Strings containing that text inside a hunk stay attached to the original file, including in generated bundles and test fixtures. Malformed headers and unsafe paths still stop the review.
+
+Other entry points include `review-server`, `review-db` (backup, restore, migrate and legacy browser cleanup), `review-pilot` (rollout controls), `eval-benchmarks` and `code-review-mcp`.
 
 ### REST API
 
@@ -129,7 +131,14 @@ curl -X POST http://localhost:8000/api/review \
   -F "raw_diff=<samples/benchmarks/sql_injection.diff"
 ```
 
-`/api/review` accepts `raw_diff`, `pr_url`, `file` or `zip_file`. Send `Prefer: respond-async` to queue the job and poll `/jobs/{id}`.
+`/api/review` accepts one of `raw_diff`, `pr_url`, `file` or `zip_file`. Send `Prefer: respond-async` to queue the job. The API returns HTTP 202 with a `job_id` and a `Location` header.
+
+| When polling `GET /jobs/{id}` | What to do |
+| --- | --- |
+| `QUEUED`, `PROCESSING` or `RETRYING` | Keep polling the same job. Resubmitting can incur another model charge. |
+| `COMPLETED` with a result | Check `result.analysis_complete` before interpreting the findings. |
+| `result_expired: true` | The result and SARIF endpoints return HTTP 410. Submit a new review if needed. |
+| `FAILED` or `CANCELLED` | Check the job status and resubmit if appropriate. Browser jobs cannot be restarted through provider reconciliation. |
 
 | Endpoint | Purpose |
 | :--- | :--- |
@@ -142,6 +151,10 @@ curl -X POST http://localhost:8000/api/review \
 Everything under `/api/` and `/jobs`, plus `/metrics` and the OpenAPI docs, requires the operator token. Tenant tokens can only reach their own review and job routes.
 
 ### GitHub Action
+
+**A successful workflow can still report incomplete analysis.** Check the job summary and the step outputs `analysis_complete`, `reason` and `failed_stages`. If completion is missing or false, review the change manually. A SARIF upload can succeed with static findings alone.
+
+In production, configure `REVIEW_DATA_POLICY` on the runner to point to a trusted, operator-approved file outside the PR checkout. Without a current approval covering the repository and model, the reviewer refuses the model call. See the [data transfer policy](docs/DATA_TRANSFER_POLICY.md).
 
 ```yaml
 on:
@@ -157,11 +170,15 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v4
-      - uses: hamza1713/AI-Code-Review-Agent@<release-tag-or-commit-sha>  # pin; avoid @main
+      - id: review
+        uses: hamza1713/AI-Code-Review-Agent@<release-tag-or-commit-sha>  # pin; avoid @main
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           sarif_output: code-review-results.sarif
+      - name: Flag incomplete coverage for a human reviewer
+        if: always() && steps.review.outputs.analysis_complete != 'true'
+        run: echo "::warning::Review incomplete. Check the job summary and review manually."
 ```
 
 Inputs: `gemini_api_key`, `github_token`, `llm_model` (default `gemini/gemini-3.8-flash`), `sarif_output`, `sarif_category`. Findings appear in GitHub code scanning. This repository reviews its own PRs with [`ai-code-review.yml`](.github/workflows/ai-code-review.yml).
@@ -198,7 +215,7 @@ flowchart LR
     W --> I["Ingestion<br/>diff parse, Trojan Source strip, canaries"]
     I --> S["Deterministic scanners<br/>SAST, AST, Bandit, Ruff, Semgrep,<br/>AI defects, supply chain, governance"]
     S --> X["Context<br/>Tree-Sitter graph, optional RAG"]
-    X --> L["LLM crew<br/>bounded tools, optional verifier"]
+    X --> L["LLM crew<br/>bounded tools, default-on verifier"]
     L --> R["Reconciler + publication policy"]
     R --> O["JSON · SARIF · advisory comments · telemetry"]
 ```
@@ -266,12 +283,13 @@ All settings are environment variables, read at call time. [`.env.example`](.env
 | `GITHUB_TOKEN` · `GITHUB_WEBHOOK_SECRET` · `BOT_GITHUB_LOGIN` | — | Fetch PRs, verify webhooks, identify the bot. GitLab and Bitbucket equivalents exist |
 | `REVIEW_ENABLE_POSTING` | `false` | Allow advisory PR comments |
 | `REVIEW_ENABLE_REMEDIATION` · `REVIEW_ENABLE_EXPERIMENTAL_TESTS` | `false` | Disabled by design in production |
-| `REVIEW_ENABLE_ADVERSARIAL_VERIFIER` | `true` | Challenge model-only findings; only ones the verifier agrees with are posted. Scanner findings are never put to a model vote |
+| `REVIEW_ENABLE_ADVERSARIAL_VERIFIER` | `true` | Model-only findings need explicit agreement for comment eligibility. Disabling verification withholds all such comments. Scanner evidence stays independent |
 | `SECONDARY_REVIEW_MODEL` · `SECURITY_REVIEW_MODEL` | — | Optional critic model for the verifier, and an optional stronger model for the security stage (backed up by `LLM_MODEL` on the same provider). Both need data-policy approval in production |
 | `REVIEW_ENABLE_TICKET_COMPLIANCE` | `false` | Optional ticket acceptance-criteria stage |
 | `REVIEW_MULTI_TENANT` · `REVIEW_TENANT_TOKENS` | `false` · — | Credential-bound tenants for the job queue (`tenant:sha256(token)`) |
 | `SHADOW_MODE` | `false` | Run full reviews without posting |
 | `QUEUE_DB_PATH` · `MAX_CONCURRENT_REVIEWS` · `MAX_QUEUE_CAPACITY` | — · `2` · `100` | Queue location and back-pressure |
+| `REVIEW_BROWSER_RESULT_TTL_SECONDS` | `86400` | New queued browser results expire after this many seconds (1–31536000). Apply the same value to API and worker. See [upgrade instructions](docs/OPERATIONS.md#browser-review-retention) |
 | `REVIEW_QUEUE_SLA_SECONDS` | `300` | Queue-age threshold for alerts |
 | `RAG_ENABLED` · `RAG_EMBEDDER` | `false` · `hashing` | Optional semantic context |
 
@@ -327,6 +345,12 @@ docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d
 
 Set `REVIEW_METRICS_TOKEN_FILE` to a file holding the operator token. Point `REVIEW_ALERTMANAGER_CONFIG` at a copy of [`deploy/monitoring/alertmanager.yml`](deploy/monitoring/alertmanager.yml) with your real webhook. [`alerts.yml`](deploy/monitoring/alerts.yml) covers the thresholds in [`docs/OPERATIONS.md`](docs/OPERATIONS.md), and CI unit-tests the rules with `promtool`. Disk and OOM alerts need a host exporter.
 
+### Upgrading an existing installation
+
+1. Keep posting off. Reviewer profile v2 records the verifier mode and critic selection. Start a fresh [shadow cohort](docs/PILOT_RUNBOOK.md) before enabling advisory comments.
+2. Set the same `REVIEW_BROWSER_RESULT_TTL_SECONDS` on the API and workers. New browser results expire 24 hours after completion by default. The timer covers results that can include the full diff.
+3. Older terminal jobs may still contain their original uploads. Follow the [offline backup and cleanup procedure](docs/OPERATIONS.md#browser-review-retention) before running `review-db scrub-browser-inputs`. Protect the backup as source code.
+
 ### Backups
 
 [`scripts/backup_offhost.sh`](scripts/backup_offhost.sh) runs on the Docker host (for example, daily from cron):
@@ -354,6 +378,8 @@ Runbooks: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) (backup, restore, rollback,
 | Posting, remediation, sandbox execution | `REVIEW_ENABLE_*` | Off |
 | Supply chain | Locked dependencies, `pip-audit --strict`, `npm audit`, gitleaks, digest-pinned images, signed releases | CI |
 
+Queued browser inputs are cleared on completion, final failure or cancellation. Results can contain the entire diff. Other evidence, logs, backups and provider copies have separate lifetimes. See [data handling](docs/DATA_TRANSFER_POLICY.md).
+
 Please do not report security vulnerabilities in public issues. Contact the maintainer privately through their GitHub profile.
 
 ## Evaluation
@@ -365,7 +391,7 @@ Please do not report security vulnerabilities in public issues. Contact the main
 | Deterministic evaluators | [`eval/deterministic_evaluators.py`](src/code_review_agent/eval/deterministic_evaluators.py) | Line validity, suggestion compilation, grounding |
 | LLM-as-judge | [`eval/custom_metrics.py`](src/code_review_agent/eval/custom_metrics.py), `tests/eval/` | Optional (`eval` extra) |
 
-CI enforces two gates on the 20 development PRs ([`run_public_pr_eval_v2.py --strict`](scripts/run_public_pr_eval_v2.py)):
+CI checks drift and reports the labeling gate on the 20 development PRs ([`run_public_pr_eval_v2.py --strict`](scripts/run_public_pr_eval_v2.py)):
 
 - **Prediction drift.** The deterministic findings must match the committed baseline in [`evaluation-runs/`](evaluation-runs/). When a change alters them on purpose, rerun with `--update-baseline` and commit the new capture in the same PR.
 - **Quality.** Once the corpus is adjudicated by two independent reviewers plus an adjudicator, precision and the false-alarm rate on clean PRs must meet the owner-set limits in [`quality-thresholds.json`](evaluation-runs/quality-thresholds.json). Until then the gate reports `AWAITING_LABELS`.

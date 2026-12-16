@@ -237,11 +237,14 @@ class SandboxTestRunner:
                     stderr=subprocess.STDOUT,
                     env=scrub_credentials(),
                 )
+                stdout = process.stdout
+                if stdout is None:
+                    return unverified("Sandbox output pipe unavailable.", "ERROR")
                 output = bytearray()
                 overflow = threading.Event()
 
                 def drain():
-                    while chunk := process.stdout.read(4096):
+                    while chunk := stdout.read(4096):
                         remaining = MAX_OUTPUT_BYTES - len(output)
                         output.extend(chunk[: max(0, remaining)])
                         if len(chunk) > remaining:

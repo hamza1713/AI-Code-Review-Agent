@@ -256,7 +256,7 @@ class GitHubClient:
         from urllib.parse import urlsplit
 
         url = self.base_url + path
-        items = []
+        items: list[dict[str, Any]] = []
         seen = set()
         with httpx.Client(headers=self._get_headers(), timeout=30) as client:
             while url:

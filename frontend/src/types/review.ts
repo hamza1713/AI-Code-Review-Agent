@@ -87,7 +87,7 @@ export interface AdversarialConsensusAudit {
   primary_model: string;
   critic_model: string;
   agreement_score: number;
-  status: 'CONSENSUS_AGREED' | 'ADVERSARIAL_DIVERGENCE';
+  status: 'CONSENSUS_AGREED' | 'ADVERSARIAL_DIVERGENCE' | 'UNVERIFIED';
   critic_verdict: string;
   divergence_reasoning?: string;
 }

@@ -231,6 +231,9 @@ def verify_ticket_compliance(
 
 def main():
     """Entrypoint for code-review-mcp CLI command."""
+    from code_review_agent.config import deployment_mode
+
+    deployment_mode()
     mcp.run()
 
 

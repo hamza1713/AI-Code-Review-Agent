@@ -48,7 +48,7 @@ export const AIThreatRadar: React.FC<AIThreatRadarProps> = ({ data }) => {
   );
   const isAIDefectsClean = aiDefectFindings.length === 0;
 
-  // Cross-Model Consensus
+  // Verification may reuse the primary model.
   const consensusAudit = data.ai_threat_audit?.consensus || null;
 
   const handleDownloadSARIF = async () => {
@@ -292,40 +292,41 @@ export const AIThreatRadar: React.FC<AIThreatRadarProps> = ({ data }) => {
                 <span className="text-xs font-bold text-white">Model Consensus</span>
               </div>
               <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full border bg-indigo-500/20 text-indigo-300 border-indigo-500/40">
-                {consensusAudit ? `${consensusAudit.agreement_score}% MATCH` : 'SINGLE ENGINE'}
+                {consensusAudit ? `${consensusAudit.agreement_score}% MATCH` : 'NO SCORE'}
               </span>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               {consensusAudit
-                ? 'Orthogonal cross-family verification pairing primary reviewer with an independent red-team critic.'
-                : 'Single-engine primary analyzer completed (opt-in adversarial verifier disabled).'}
+                ? "Agreement on model-only findings. The verifier can use the same model."
+                : "No verifier agreement score was recorded for this review."}
             </p>
           </div>
 
-          <div className="mt-3 pt-2 border-t border-slate-800/80 text-xs font-mono text-indigo-300 flex items-center justify-between">
-            <span>Engine: {consensusAudit ? `Critic: ${consensusAudit.critic_verdict}` : (data.telemetry?.model_used || 'Gemini')}</span>
-            <span className="text-emerald-400">✓ {consensusAudit ? 'INDEPENDENT' : 'PRIMARY'}</span>
+          <div className="mt-3 pt-2 border-t border-slate-800/80 text-xs font-mono text-indigo-300">
+            {consensusAudit
+              ? <span>{consensusAudit.critic_model} · {consensusAudit.critic_verdict} · {consensusAudit.status}</span>
+              : <span>Verifier · {data.analyzer_status?.adversarial_verifier || 'UNKNOWN'}</span>}
           </div>
         </div>
       </div>
 
-      {/* Cryptographic Attestation Receipt Footer */}
+      {/* Review input identity */}
       <div className="p-3 bg-canvas border border-slate-800/80 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center space-x-2 text-slate-300">
           <Fingerprint className="w-4 h-4 text-indigo-400" />
-          <span className="font-semibold text-slate-200">Cryptographic Review Receipt:</span>
+          <span className="font-semibold text-slate-200">Review input hash</span>
           {snapshotHash ? (
             <code className="text-indigo-300 font-mono text-xs bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
               sha256:{snapshotHash.slice(0, 16)}...
             </code>
           ) : (
             <span className="text-slate-400 font-mono text-xs italic bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
-              Unsigned (Development Run)
+              Unavailable
             </span>
           )}
         </div>
         <div className="text-xs font-mono text-slate-400">
-          OASIS SARIF 2.1.0 • GitHub Code Scanning Ready • Full Worktree Isolation
+          OASIS SARIF 2.1.0
         </div>
       </div>
     </div>

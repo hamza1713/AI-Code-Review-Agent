@@ -29,6 +29,17 @@ inputs:
     required: false
     default: 'ai-code-review-agent'
 
+outputs:
+  analysis_complete:
+    description: 'Whether analysis completed. An incomplete run requires human review.'
+    value: ${{ steps.review.outputs.analysis_complete }}
+  reason:
+    description: 'Source-free review status code'
+    value: ${{ steps.review.outputs.reason }}
+  failed_stages:
+    description: 'Comma-separated failed analyzer names'
+    value: ${{ steps.review.outputs.failed_stages }}
+
 runs:
   using: 'composite'
   steps:
@@ -49,6 +60,7 @@ runs:
         pip install "${ACTION_PATH}"
 
     - name: Run AI Code Review Flow
+      id: review
       shell: bash
       env:
         GEMINI_API_KEY: ${{ inputs.gemini_api_key }}
@@ -60,7 +72,7 @@ runs:
       run: |
         python -m code_review_agent.main \
           --pr "${REPO_NAME}/pull/${PR_NUMBER}" \
-          --sarif "${SARIF_OUTPUT}"
+          --action-summary --sarif "${SARIF_OUTPUT}"
 
     - name: Upload SARIF Security Report
       # Only upload a report that exists, so a failed review shows its own error
