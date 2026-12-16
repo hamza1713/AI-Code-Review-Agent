@@ -11,7 +11,8 @@ from typing import Any
 from code_review_agent.models import DiffHunk, FileDiff, ParsedPR
 from code_review_agent.path_validation import UnsafeDiffPathError, validate_diff_path
 
-DIFF_SPLIT_RE = re.compile(r"(?=diff --git )")
+# A hunk can contain literal Git headers, including the parser's own patterns.
+DIFF_SPLIT_RE = re.compile(r"(?=^diff --git )", re.MULTILINE)
 DIFF_HEADER_RE = re.compile(
     r'diff --git ("(?:[^"\\]|\\.)*"|a/.*?) ("(?:[^"\\]|\\.)*"|b/.*)$'
 )
@@ -86,7 +87,7 @@ class DiffParser:
         is_deleted = False
 
         first_line = lines[0]
-        match = DIFF_HEADER_RE.search(first_line)
+        match = DIFF_HEADER_RE.match(first_line)
         if match:
             source_file = _header_path(match.group(1), "a/")
             target_file = _header_path(match.group(2), "b/")

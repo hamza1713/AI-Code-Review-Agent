@@ -53,6 +53,23 @@ def patch(path="src/app.py"):
     return f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n-old = 1\n+new = 2\n"
 
 
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_diff_header_text_in_hunks_is_content_not_a_path(newline):
+    diff = (
+        "diff --git a/view.js b/view.js\n--- a/view.js\n+++ b/view.js\n"
+        "@@ -1,2 +1,2 @@\n"
+        " diff --git a/example b/example\n"
+        "-const marker = 'diff --git a/old b/old';\n"
+        "+const pattern = /(?=^diff --git )/m;\n"
+    ) + patch()
+    parsed = DiffParser.parse_diff(diff.replace("\n", newline))
+    assert [f.target_file for f in parsed.files] == ["view.js", "src/app.py"]
+    assert parsed.files[0].hunks[0].lines[-1] == "+const pattern = /(?=^diff --git )/m;"
+    assert (parsed.total_added, parsed.total_deleted) == (2, 2)
+    with pytest.raises(UnsafeDiffPathError, match="malformed git header"):
+        DiffParser.parse_diff(diff + "diff --git malformed\n")
+
+
 @pytest.mark.parametrize("filename", BAD_PATHS)
 def test_portable_paths_rejected(filename, tmp_path):
     with pytest.raises(UnsafeDiffPathError):
