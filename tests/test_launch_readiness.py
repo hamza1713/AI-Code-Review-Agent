@@ -1,6 +1,7 @@
 """Regression checks for retention, configuration and advisory release evidence."""
 
 import json
+import secrets
 import sqlite3
 from contextlib import closing
 from unittest.mock import MagicMock, patch
@@ -42,9 +43,9 @@ def test_browser_input_lifetime(field, outcome):
     payload = encode_inputs({field: value})
     job = queue.enqueue("review", payload, job_kind="browser", max_retries=1)
     assert not queue.cancel_job(job, tenant_id="unrelated")
-    assert not queue.complete_job(job, claim_token="stale")
-    assert json.loads(stored(queue, job)[0]) == payload
     token = queue.claim_next_job()["claim_token"]
+    assert not queue.complete_job(job, claim_token=secrets.token_urlsafe())
+    assert json.loads(stored(queue, job)[0]) == payload
     if outcome == "complete":
         assert queue.complete_job(job, '{"count": 1}', claim_token=token)
         assert queue.get_job(job)["result"] == {"count": 1}
