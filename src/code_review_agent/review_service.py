@@ -5,6 +5,7 @@ non-Python language detection, IP rate limiting, and structured response assembl
 """
 
 import io
+import ipaddress
 import os
 import re
 import tempfile
@@ -14,6 +15,7 @@ import zipfile
 from collections import OrderedDict, deque
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from code_review_agent.config import logger
 from code_review_agent.context_engine.code_graph import CodeGraphIndexer
@@ -115,13 +117,34 @@ class InMemoryRateLimiter:
 rate_limiter = InMemoryRateLimiter(max_requests=30, window_seconds=60)
 
 
+def _ollama_endpoint_kind(url: str) -> str:
+    """Classify the configured endpoint only. DNS and actual egress are unverified."""
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname
+        if parsed.scheme not in {"http", "https"} or not host or parsed.port == 0:
+            return "UNKNOWN"
+        if host == "localhost":
+            return "LOCALHOST_NAME"
+        try:
+            return "LOOPBACK" if ipaddress.ip_address(host).is_loopback else "REMOTE"
+        except ValueError:
+            return "HOSTNAME"
+    except ValueError:
+        return "UNKNOWN"
+
+
 class ReviewService:
     """Orchestrates input validation, diff conversion, and synchronous Flow execution."""
 
     @staticmethod
     def _build_zdr_attestation(state: ReviewState, active_tenant: str) -> dict[str, Any]:
         """Compute honest quarantine and provider retention attestation from runtime config."""
-        from code_review_agent.config import get_model_name
+        from code_review_agent.config import (
+            browser_result_ttl_seconds,
+            get_model_name,
+            get_ollama_base_url,
+        )
         from code_review_agent.llm_factory import LLMFactory
 
         model_name = get_model_name()
@@ -129,22 +152,21 @@ class ReviewService:
             provider = LLMFactory.resolve_provider(model_name)
         except Exception:
             provider = model_name.split("/", 1)[0].lower() if "/" in model_name else "unknown"
-        is_local_model = provider == "ollama"
-        quarantine_base = get_quarantine_base_dir()
-        uses_tmpfs = (
-            os.getenv("APP_ENV", "development").lower() == "production"
-            and str(quarantine_base).startswith("/tmp")
-        )
         return {
-            "zero_data_retention": bool(state.zdr_enforced and is_local_model),
-            "quarantine_type": "TMPFS_SHREDDED" if uses_tmpfs else "TEMPDIR_SHREDDED",
-            "quarantine_dir": str(quarantine_base),
+            "zero_data_retention": False,
+            "quarantine_type": "TEMPORARY_WORKSPACE",
+            "quarantine_dir": str(get_quarantine_base_dir()),
+            "workspace_cleanup": "BEST_EFFORT",
             "provider": provider,
-            "provider_retention_policy": (
-                "LOCAL_ONLY_NO_EGRESS"
-                if is_local_model
-                else "EXTERNAL_PROVIDER_PER_ACCOUNT_TERMS"
+            "configured_endpoint": (
+                _ollama_endpoint_kind(get_ollama_base_url()) if provider == "ollama" else "EXTERNAL"
             ),
+            "provider_retention_policy": (
+                "UNKNOWN" if provider == "ollama" else "EXTERNAL_PROVIDER_PER_ACCOUNT_TERMS"
+            ),
+            "browser_input_retention": "UNTIL_TERMINAL_STATE",
+            "browser_result_ttl_seconds": browser_result_ttl_seconds(),
+            "backup_retention": "OPERATOR_MANAGED",
             "attestation_timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "tenant_id": active_tenant,
         }

@@ -1,2 +1,4 @@
 samples/evaluation/** text eol=lf
 *.sh text eol=lf
+frontend/index.html text eol=lf
+frontend/dist/index.html text eol=lf

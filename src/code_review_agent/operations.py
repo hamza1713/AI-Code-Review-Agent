@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import sqlite3
+import sys
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,7 +16,7 @@ def file_lock(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as handle:
         handle.seek(0)
-        if os.name == "nt":
+        if sys.platform == "win32":
             import msvcrt
 
             if path.stat().st_size == 0:
@@ -31,7 +32,7 @@ def file_lock(path):
             yield
         finally:
             handle.seek(0)
-            if os.name == "nt":
+            if sys.platform == "win32":
                 msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
             else:
                 fcntl.flock(handle, fcntl.LOCK_UN)
@@ -153,25 +154,38 @@ def restore(database, source):
         return {"restored": str(path), "source": str(source)}
 
 
+def scrub_browser_inputs(database, destination):
+    """Offline, backup-first opt-in to retention for pre-upgrade terminal jobs."""
+    path = Path(database).resolve()
+    with file_lock(str(path) + ".application.lock"), file_lock(str(path) + ".migration.lock"):
+        saved = backup(path, destination)
+        with closing(sqlite3.connect(path)) as conn, conn:
+            count = conn.execute(
+                """UPDATE webhook_jobs SET payload_json='{}'
+                   WHERE job_kind='browser' AND status IN ('FAILED','COMPLETED','CANCELLED')
+                   AND payload_json<>'{}'"""
+            ).rowcount
+        return {"backup": saved, "scrubbed_browser_inputs": count}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("backup", "restore", "migrate"))
+    parser.add_argument("operation", choices=("backup", "restore", "migrate", "scrub-browser-inputs"))
     parser.add_argument(
         "--database", default=os.getenv("QUEUE_DB_PATH", "/data/review.db")
     )
     parser.add_argument("--file")
     args = parser.parse_args()
     if args.operation != "migrate" and not args.file:
-        parser.error("--file is required for backup and restore")
-    result = (
-        migrate(args.database)
-        if args.operation == "migrate"
-        else (
-            backup(args.database, args.file)
-            if args.operation == "backup"
-            else restore(args.database, args.file)
-        )
-    )
+        parser.error("--file is required for backup, restore and scrub-browser-inputs")
+    if args.operation == "migrate":
+        result = migrate(args.database)
+    elif args.operation == "backup":
+        result = backup(args.database, args.file)
+    elif args.operation == "scrub-browser-inputs":
+        result = scrub_browser_inputs(args.database, args.file)
+    else:
+        result = restore(args.database, args.file)
     print(json.dumps(result))
 
 

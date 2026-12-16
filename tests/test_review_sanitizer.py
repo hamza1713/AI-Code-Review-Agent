@@ -220,6 +220,7 @@ def test_policy_withholds_unanchored_and_nitpick_findings():
     anchored = anchored.model_copy(
         update={
             "file_path": "app/routes/convert.py",
+            "evidence_provenance": {"consensus": "CONSENSUS_AGREED"},
             "line_number": CHANGED_LINE,
             "snippet": "local_file = tmp_dir / file.filename",
             "fix_recommendation": "Use Path(file.filename).name to keep only the base name.",

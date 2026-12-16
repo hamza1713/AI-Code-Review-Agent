@@ -3,10 +3,12 @@
 import os
 from urllib.parse import urlsplit
 
+from code_review_agent.config import deployment_mode
+
 
 def development_access() -> bool:
     return (
-        os.getenv("APP_ENV", "production").lower() == "development"
+        deployment_mode() == "development"
         and os.getenv("REVIEW_REQUIRE_AUTH", "true").lower() == "false"
     )
 

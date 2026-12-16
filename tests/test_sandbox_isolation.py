@@ -70,6 +70,16 @@ def test_resource_quotas_configurable(monkeypatch):
         assert result.status == "PASSED"
 
 
+def test_missing_container_output_is_unverified(monkeypatch):
+    monkeypatch.setenv("REVIEW_SANDBOX_IMAGE", "sha256:" + "b" * 64)
+    monkeypatch.setattr(shutil, "which", lambda _: "docker")
+    process = MagicMock(stdout=None)
+    with patch("subprocess.Popen", return_value=process), patch("subprocess.run"):
+        result = SandboxTestRunner.run_tests("def test_dummy(): assert True")
+    assert not result.executed and result.status == "ERROR"
+    process.wait.assert_called_once()
+
+
 def test_restricted_local_sandbox_mode(monkeypatch):
     monkeypatch.setenv("REVIEW_ALLOW_LOCAL_SANDBOX", "true")
     monkeypatch.delenv("REVIEW_SANDBOX_IMAGE", raising=False)

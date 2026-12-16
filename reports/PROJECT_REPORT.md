@@ -1,5 +1,7 @@
 # AI Code Review Agent: Project Report
 
+> Historical snapshot. The original PDF and dated claims describe an earlier build. Use the [current evidence register](../docs/RELEASE_EVIDENCE.md) for verification defaults, storage and release decisions.
+
 | | |
 | :--- | :--- |
 | **Report date** | 2026-12-01 |

@@ -253,6 +253,7 @@ def readiness():
             not version
             or version[0] != FindingOutcomeStore.VERSION
             or not worker._running
+            or worker._thread is None
             or not worker._thread.is_alive()
             or time.monotonic() - worker.last_loop_at > 30
         ):
@@ -474,11 +475,13 @@ def reconcile_job(job_id: str, req: ReconcileJobRequest | None = None):
     with queue._get_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
         job_row = conn.execute(
-            "SELECT status, pr_identifier FROM webhook_jobs WHERE job_id = ?", (job_id,)
+            "SELECT status, pr_identifier, job_kind FROM webhook_jobs WHERE job_id = ?", (job_id,)
         ).fetchone()
         if not job_row:
             raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
 
+        if job_row["job_kind"] == "browser":
+            raise HTTPException(409, "Browser jobs have no publication receipt. Resubmit the review.")
         current_status = job_row["status"]
         if current_status not in ("RECONCILIATION_REQUIRED", "FAILED", "CANCELLED"):
             raise HTTPException(
@@ -546,6 +549,8 @@ def get_job_result(job_id: str, request: Request):
     job = queue.get_job(job_id, tenant_id=tenant_id)
     if not job:
         raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
+    if job.get("result_expired"):
+        raise HTTPException(410, "Review result expired. Resubmit the review.")
     if job.get("status") != "COMPLETED":
         return JSONResponse(
             status_code=202,
@@ -566,6 +571,8 @@ def get_job_sarif(job_id: str, request: Request):
     job = queue.get_job(job_id, tenant_id=tenant_id)
     if not job:
         raise HTTPException(status_code=404, detail=f"Job '{job_id}' not found")
+    if job.get("result_expired"):
+        raise HTTPException(410, "Review result expired. Resubmit the review.")
     if job.get("status") != "COMPLETED":
         raise HTTPException(
             status_code=409,

@@ -1,6 +1,6 @@
 """
 Cross-Model Adversarial Verifier.
-Subject primary reviewer findings to an independent adversarial red-team verification pass.
+Subject primary reviewer findings to an adversarial verification pass.
 Correlates model consensus to distinguish high-confidence exploits from single-model hallucinations.
 
 The flow sends only model-only findings here (deterministic scanner evidence is
@@ -12,10 +12,9 @@ publication policy then keeps those findings out of PR comments (fail closed).
 """
 
 import json
-import os
 from typing import Any
 
-from code_review_agent.config import logger
+from code_review_agent.config import explicit_verifier_model, logger
 from code_review_agent.llm_factory import LLMFactory, LLMProvider
 from code_review_agent.models import SastFinding
 
@@ -35,12 +34,7 @@ class AdversarialVerifier:
     ):
         # Default: the configured review model (with its fallback). A different
         # critic model is opt-in and must be approved like any other model.
-        self.explicit_model = (
-            verifier_model
-            or os.getenv("SECONDARY_REVIEW_MODEL")
-            or os.getenv("REVIEW_MODEL")
-            or None
-        )
+        self.explicit_model = verifier_model or explicit_verifier_model()
         self._llm = llm
         self.last_error: str | None = None
 
@@ -174,11 +168,15 @@ class AdversarialVerifier:
         try:
             data = json.loads(cleaned)
             evals = data.get("evaluations", [])
+            if not isinstance(evals, list):
+                return {}
             for item in evals:
                 key = item.get("id") or item.get("rule_id")
-                if key:
-                    result[str(key)] = item
-        except Exception:
-            pass
+                if not isinstance(key, str) or not key:
+                    return {}
+                # Conflicting or repeated answers are not affirmative evidence.
+                result[key] = item if key not in result else {"verdict": "UNVERIFIED"}
+        except (ValueError, AttributeError, TypeError):
+            return {}
 
         return result

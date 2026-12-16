@@ -143,7 +143,7 @@ class ReviewInputSnapshot(BaseModel):
 
 class ReviewerProfile(BaseModel):
     model_config = ConfigDict(frozen=True)
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 1
     application_commit: str
     model: str
     generation_settings: dict

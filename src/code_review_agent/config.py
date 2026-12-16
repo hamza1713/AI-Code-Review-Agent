@@ -138,6 +138,28 @@ def get_fallback_model_name() -> str | None:
     return value or None
 
 
+def deployment_mode() -> str:
+    mode = os.getenv("APP_ENV", "production").lower()
+    if mode not in {"production", "development"}:
+        raise ValueError("APP_ENV must be production or development")
+    return mode
+
+
+def verifier_enabled() -> bool:
+    return os.getenv("REVIEW_ENABLE_ADVERSARIAL_VERIFIER", "true").lower() == "true"
+
+
+def explicit_verifier_model() -> str | None:
+    return os.getenv("SECONDARY_REVIEW_MODEL") or os.getenv("REVIEW_MODEL") or None
+
+
+def browser_result_ttl_seconds() -> int:
+    seconds = int(os.getenv("REVIEW_BROWSER_RESULT_TTL_SECONDS", "86400"))
+    if not 1 <= seconds <= 31_536_000:
+        raise ValueError("REVIEW_BROWSER_RESULT_TTL_SECONDS must be 1 to 31536000")
+    return seconds
+
+
 def get_max_tokens() -> int:
     """Retrieve max_tokens setting for LLM calls (default: 4096)."""
     return int(os.getenv("MAX_TOKENS", "4096"))

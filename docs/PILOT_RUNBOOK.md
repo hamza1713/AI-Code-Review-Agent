@@ -6,6 +6,8 @@ The pilot ledger lives in the queue SQLite database. A remote review records its
 
 Default posting remains disabled. Every production review write also requires an `ADVISORY` control for the repository. That control must reference an operator-approved release record and match `REVIEW_DEPLOYED_COMMIT` and `REVIEW_IMAGE_DIGEST`. Approval checks run again immediately before a provider call. A pause blocks new review writes, including active jobs that have not called the provider yet. Previously accepted uncertain writes still require reconciliation.
 
+Reviewer profiles now use schema 2. They bind verification mode and effective critic selection, including explicit selection versus fallback to the review model. Schema 1 records remain readable. Start a new shadow cohort after upgrading or changing profiles. Never combine evidence from different profiles to authorize posting.
+
 ## 1. Prepare the release and consent
 
 Run CI on the intended committed source. Preserve the release artifact, image identity, test reports, dependency/secret scan outputs, migration report, and matching database backup. Complete the operator approval fields only after all gates pass. An advisory check cannot be promoted from this uncommitted checkout or a failing dependency scan.
@@ -54,4 +56,4 @@ Weekly reports include all observed runs, incomplete runs, p50/p95 latency, usag
 
 An operator can immediately set `PAUSED` using the control API/CLI, then turn off `REVIEW_ENABLE_POSTING` and restart. Keep jobs, receipts, and uncertain intents for reconciliation. Follow [OPERATIONS.md](OPERATIONS.md) for database/image rollback.
 
-This repository currently contains a three-PR unlabelled source seed. Synthetic gate tests, successful local browser tests, and fault drills do not satisfy the 100-PR or 100-comment field gates.
+The original v1 seed contains three PRs. The v2 evaluation has 20 development and 100 held-out PRs. Keep the held-out split separate from tuning. Synthetic gate tests, successful local browser tests, and fault drills do not satisfy the 100-PR or 100-comment field gates.

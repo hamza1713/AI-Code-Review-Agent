@@ -59,7 +59,7 @@ def decode_inputs(values):
 def stop_process_tree(process):
     if process.poll() is not None:
         return
-    if os.name == "nt":
+    if sys.platform == "win32":
         subprocess.run(
             ["taskkill", "/PID", str(process.pid), "/T", "/F"],
             stdout=subprocess.DEVNULL,

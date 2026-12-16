@@ -12,10 +12,14 @@ import time
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from code_review_agent.config import get_model_name, logger
+from code_review_agent.data_policy import production
 from code_review_agent.models import TelemetryMetrics
+
+if TYPE_CHECKING:
+    from langfuse import Langfuse  # type: ignore[import-not-found]
 
 
 # Pricing Table (USD per 1M tokens)
@@ -38,13 +42,11 @@ class TelemetryTracker:
         self.model_name = model_name or get_model_name()
         self.start_time: float = 0.0
         self.end_time: float = 0.0
-        self._langfuse_client = None
+        self._langfuse_client: Langfuse | None = None
         self._init_langfuse()
 
     def _init_langfuse(self):
         """Initialize Langfuse observability client if credentials are configured."""
-        from code_review_agent.data_policy import production
-
         if production():
             return  # Production traces remain on the protected host.
         public_key = os.getenv("LANGFUSE_PUBLIC_KEY")
@@ -58,7 +60,7 @@ class TelemetryTracker:
                 self._langfuse_client = Langfuse(
                     public_key=public_key, secret_key=secret_key, host=host
                 )
-                logger.info("📡 Langfuse production observability client initialized.")
+                logger.info("📡 Langfuse development observability client initialized.")
             except ImportError:
                 logger.debug(
                     "Langfuse library not installed. Install via pip install langfuse to enable cloud tracing."
@@ -134,20 +136,29 @@ class TelemetryTracker:
         )
 
         # Log trace and quality score to Langfuse if available
-        if self._langfuse_client:
+        if self._langfuse_client and not production():
             try:
-                trace = self._langfuse_client.trace(
+                # Optional SDK versions use either trace() or start_observation().
+                observe = getattr(self._langfuse_client, "start_observation", None)
+                start = observe or getattr(self._langfuse_client, "trace", None)
+                if not callable(start):
+                    logger.warning("Unsupported Langfuse client. Skipping trace.")
+                    return metrics
+                trace = start(
                     name="ai_code_review_execution",
                     metadata={
                         "model": self.model_name,
                         "duration_seconds": duration,
                         "total_tokens": total_tokens,
                         "estimated_cost_usd": cost,
-                        "final_verdict": metrics.final_verdict,
                     },
                 )
-                if eval_score is not None:
-                    trace.score(name="deterministic_eval_score", value=eval_score)
+                try:
+                    if eval_score is not None:
+                        trace.score(name="deterministic_eval_score", value=eval_score)
+                finally:
+                    if observe:
+                        trace.end()
             except Exception as e:
                 logger.debug(f"Langfuse trace logging error: {e}")
 

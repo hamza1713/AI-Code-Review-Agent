@@ -226,6 +226,9 @@ def test_crew_finding_parser_hydrates_snippet_and_policy_preserves_why_suggestio
         findings=findings,
         inline_comments=summarized.inline_comments,
     )
+    # Check both sides of the gate without losing the existing suggestion.
+    assert not apply_finding_policy(response.model_copy(deep=True)).inline_comments
+    response.findings[0].evidence_provenance["consensus"] = "CONSENSUS_AGREED"
     gated = apply_finding_policy(response)
     assert len(gated.inline_comments) == 1
     assert gated.inline_comments[0].why == "Untrusted uid is interpolated directly into SQL text."
@@ -378,7 +381,7 @@ def test_opt_in_flags_adversarial_verifier_and_ticket_compliance(monkeypatch):
 
 
 def test_zdr_attestation_reflects_actual_provider(monkeypatch):
-    """M14: zero_data_retention is False for external cloud LLMs and True only for local Ollama."""
+    """Provider selection alone cannot establish retention guarantees."""
     state = ReviewState(zdr_enforced=True)
     monkeypatch.setenv("LLM_MODEL", "gemini/gemini-3.8-flash")
     ext_att = ReviewService._build_zdr_attestation(state, "default")
@@ -388,9 +391,9 @@ def test_zdr_attestation_reflects_actual_provider(monkeypatch):
 
     monkeypatch.setenv("LLM_MODEL", "ollama/qwen2.5-coder:7b")
     local_att = ReviewService._build_zdr_attestation(state, "default")
-    assert local_att["zero_data_retention"] is True
+    assert local_att["zero_data_retention"] is False
     assert local_att["provider"] == "ollama"
-    assert local_att["provider_retention_policy"] == "LOCAL_ONLY_NO_EGRESS"
+    assert local_att["provider_retention_policy"] == "UNKNOWN"
 
 
 def test_tenancy_single_operator_mode_and_jobs_endpoint(monkeypatch):

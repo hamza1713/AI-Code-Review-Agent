@@ -8,6 +8,9 @@ from code_review_agent.review_executor import decode_inputs
 
 
 def execute(operation, payload):
+    from code_review_agent.config import deployment_mode
+
+    deployment_mode()
     if operation == "review":
         from code_review_agent.review_service import ReviewService
 

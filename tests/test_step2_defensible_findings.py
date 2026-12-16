@@ -145,8 +145,54 @@ def test_policy_posts_only_verifier_approved_model_findings():
     assert result["a"].publication_status == "ELIGIBLE"
     assert "REFUTED_BY_VERIFIER" in result["b"].publication_reasons
     assert "UNVERIFIED_MODEL_FINDING" in result["c"].publication_reasons
-    assert result["d"].publication_status == "ELIGIBLE"  # verifier disabled: unchanged behaviour
+    assert result["d"].publication_status == "WITHHELD"  # no affirmative verification
     assert "REFUTED_BY_VERIFIER" not in result["e"].publication_reasons  # scanners never vetoed
+
+
+@pytest.mark.parametrize("consensus", ["UNKNOWN", "CONSENSUS_AGREED"])
+def test_unknown_or_disabled_verification_cannot_publish(monkeypatch, consensus):
+    monkeypatch.setenv("REVIEW_ENABLE_ADVERSARIAL_VERIFIER", str(consensus == "UNKNOWN"))
+    finding = _finding("Handle leaks when write raises an exception", fingerprint="a" * 16)
+    finding.evidence_provenance["consensus"] = consensus
+    assert "UNVERIFIED_MODEL_FINDING" in _policy([finding])["a"].publication_reasons
+
+
+def test_duplicate_verifier_answers_do_not_authorize_publication():
+    finding = _finding("Handle leaks when write raises an exception")
+    llm = _llm([{"id": "F1", "verdict": "REFUTED"}, {"id": "F1", "verdict": "AGREED"}])
+    AdversarialVerifier(llm=llm).verify_findings(DIFF, [finding])
+    assert finding.evidence_provenance["consensus"] == "UNVERIFIED"
+
+
+@pytest.mark.parametrize("failure", ["init", "partial", "unanswered"])
+def test_failed_or_incomplete_verifier_does_not_reuse_agreement(monkeypatch, failure):
+    from code_review_agent.main import PRCodeReviewFlow
+
+    monkeypatch.setenv("REVIEW_ENABLE_ADVERSARIAL_VERIFIER", "true")
+    flow = PRCodeReviewFlow()
+    flow.state.pr_content = DIFF
+    flow.state.review_result = {"verdict": "COMMENT", "confidence": 70, "findings": "x"}
+    flow.state.sast_findings = [_finding(
+        "Handle leaks when write raises an exception", rule="CREW-ADVISORY-001",
+        evidence_provenance={"consensus": "CONSENSUS_AGREED"},
+    )]
+
+    def verify(self, raw_diff, findings, **kwargs):
+        if failure == "partial":
+            findings[0].evidence_provenance["consensus"] = "CONSENSUS_AGREED"
+            raise RuntimeError("interrupted")
+        return findings
+
+    if failure == "init":
+        monkeypatch.setattr(AdversarialVerifier, "__init__", MagicMock(side_effect=RuntimeError))
+    monkeypatch.setattr(AdversarialVerifier, "verify_findings", verify)
+    flow.make_final_decision()
+    assert flow.state.findings[0].evidence_provenance["consensus"] == "UNVERIFIED"
+    if failure == "unanswered":
+        consensus = flow.state.ai_threat_audit["consensus"]
+        assert consensus["agreement_score"] == 0 and consensus["status"] == "UNVERIFIED"
+    else:
+        assert flow.state.analyzer_status["adversarial_verifier"] == "FAILED"
 
 
 # ── flow wiring ──────────────────────────────────────────────────────────────

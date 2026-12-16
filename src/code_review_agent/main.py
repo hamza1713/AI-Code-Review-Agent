@@ -22,7 +22,12 @@ from code_review_agent.compliance import (
     TicketFetcher,
     TicketParser,
 )
-from code_review_agent.config import get_model_name, logger
+from code_review_agent.config import (
+    deployment_mode,
+    get_model_name,
+    logger,
+    verifier_enabled,
+)
 from code_review_agent.context_engine import CodeGraphIndexer
 from code_review_agent.crews.code_review_crew.crew import CodeReviewCrew
 from code_review_agent.diff_parser import DiffParser
@@ -66,7 +71,7 @@ class PRCodeReviewFlow:
         self._telemetry_tracker = None
         self._code_graph = None
         self._rules_engine = None
-        self._context_workspace = None
+        self._context_workspace: tempfile.TemporaryDirectory[str] | None = None
 
     def kickoff(self, inputs=None):
         self.read_pr_file()
@@ -1040,7 +1045,7 @@ class PRCodeReviewFlow:
         self.state.analyzer_status["self_healing"] = "SKIPPED_DISABLED"
         if (
             self.state.generated_unit_tests
-            and os.getenv("APP_ENV", "development").lower() != "production"
+            and deployment_mode() == "development"
             and os.getenv("REVIEW_ENABLE_EXPERIMENTAL_TESTS", "false").lower() == "true"
         ):
             logger.info(
@@ -1175,11 +1180,13 @@ class PRCodeReviewFlow:
         model_only = [
             f for f in self.state.findings if (f.analyzer_source or "") == "llm-crew"
         ]
-        if os.getenv("REVIEW_ENABLE_ADVERSARIAL_VERIFIER", "true").lower() != "true":
-            pass
-        elif not model_only:
+        # Never reuse a previous pass or trust consensus supplied with a candidate.
+        for candidate in model_only:
+            candidate.evidence_provenance["consensus"] = "UNVERIFIED"
+        verify = verifier_enabled()
+        if verify and not model_only:
             self.state.analyzer_status["adversarial_verifier"] = "SKIPPED_NO_MODEL_FINDINGS"
-        else:
+        elif verify:
             try:
                 from code_review_agent.config import get_model_name
                 from code_review_agent.crews.code_review_crew.adversarial_verifier import (
@@ -1197,26 +1204,17 @@ class PRCodeReviewFlow:
                 )
                 if verifier.last_error:
                     raise RuntimeError(verifier.last_error)
-                high_crit = [
-                    f
-                    for f in self.state.findings
-                    if f.severity in ("CRITICAL", "HIGH")
-                ]
                 diverged = [
                     f
-                    for f in high_crit
+                    for f in model_only
                     if f.evidence_provenance.get("consensus") == "ADVERSARIAL_DIVERGENCE"
                 ]
                 agreed = [
                     f
-                    for f in high_crit
+                    for f in model_only
                     if f.evidence_provenance.get("consensus") == "CONSENSUS_AGREED"
                 ]
-                agreement_score = (
-                    round(100 * (len(high_crit) - len(diverged)) / len(high_crit))
-                    if high_crit
-                    else 100
-                )
+                agreement_score = round(100 * len(agreed) / len(model_only))
                 sc_findings = [
                     f
                     for f in self.state.findings
@@ -1270,13 +1268,10 @@ class PRCodeReviewFlow:
                         "status": (
                             "ADVERSARIAL_DIVERGENCE"
                             if diverged
-                            else "CONSENSUS_AGREED"
+                            else "CONSENSUS_AGREED" if len(agreed) == len(model_only)
+                            else "UNVERIFIED"
                         ),
-                        "critic_verdict": (
-                            f"{len(agreed)}/{len(high_crit)} agreed"
-                            if high_crit
-                            else "NO_HIGH_CRITICAL"
-                        ),
+                        "critic_verdict": f"{len(agreed)}/{len(model_only)} agreed",
                         "divergence_reasoning": (
                             diverged[0].evidence_provenance.get("verifier_counter_argument")
                             if diverged
@@ -1286,6 +1281,8 @@ class PRCodeReviewFlow:
                 }
                 self.state.analyzer_status["adversarial_verifier"] = "COMPLETED"
             except Exception as adv_err:
+                for candidate in model_only:
+                    candidate.evidence_provenance["consensus"] = "UNVERIFIED"
                 self.state.analyzer_status["adversarial_verifier"] = "FAILED"
                 logger.warning(
                     f"Adversarial verifier unavailable ({adv_err}); retaining primary findings."
@@ -1426,7 +1423,7 @@ class PRCodeReviewFlow:
                 sast_count=len(self.state.sast_findings),
                 rules_count=len(self.state.rule_violations),
                 inline_comments_count=len(self.state.inline_comments),
-                final_verdict=self.state.final_answer[:50],
+                final_verdict=(self.state.review_result or {}).get("verdict", "ESCALATE"),
             )
             if self.state.telemetry.fallback_used:
                 self.state.analyzer_status["model_fallback"] = "USED"
@@ -1514,7 +1511,11 @@ def kickoff(
     flow_id = f"pr_review_{uuid.uuid4().hex[:8]}"
     flow.kickoff(inputs={"id": flow_id})
 
-    # Save state for auditing
+    # Full state includes source. Never leave it in a production checkout.
+    if deployment_mode() == "production":
+        return flow
+
+    # Development-only audit artifact.
     output_state_path = Path("flow_state.json")
     try:
         with open(output_state_path, "w", encoding="utf-8") as f:
@@ -1625,6 +1626,31 @@ def run_diagnostics() -> int:
     return 0 if all_good else 1
 
 
+def write_action_summary(state: ReviewState) -> None:
+    """GitHub file commands contain fixed reason codes, never provider text or source."""
+    stages = sorted(
+        name for name, status in state.analyzer_status.items()
+        if status.startswith("FAILED") and re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", name)
+    )
+    complete = state.analysis_complete
+    if complete:
+        reason = "complete"
+    elif "source_coverage" in stages:
+        reason = "missing_source"
+    else:
+        reason = "analyzer_failure" if stages else "incomplete_analysis"
+    headline = "Analysis complete" if complete else "Incomplete analysis - manual review required"
+    failed = ",".join(stages)
+    for variable, message in (
+        ("GITHUB_STEP_SUMMARY", f"### {headline}\n\nReason: {reason}\n\nFailed stages: {failed or 'none recorded'}\n"),
+        ("GITHUB_OUTPUT", f"analysis_complete={str(complete).lower()}\nreason={reason}\nfailed_stages={failed}\n"),
+    ):
+        path = os.getenv(variable)
+        if path:
+            with Path(path).open("a", encoding="utf-8") as stream:
+                stream.write(message)
+
+
 def cli_main():
     """Command-line interface entry point supporting files, live GitHub PRs, rules, and server mode."""
     parser = argparse.ArgumentParser(
@@ -1688,7 +1714,9 @@ def cli_main():
         ),
     )
 
+    parser.add_argument("--action-summary", action="store_true", help="Write GitHub Actions review status")
     args = parser.parse_args()
+    deployment_mode()
 
     if args.doctor:
         sys.exit(run_diagnostics())
@@ -1729,13 +1757,15 @@ def cli_main():
             parser.error(f"--repo-root is not a directory: {args.repo_root}")
         if args.repo_root and args.pr:
             parser.error("--repo-root applies to --file; --pr fetches source itself")
-        kickoff(
+        flow = kickoff(
             pr_file_path=file_target,
             pr_url=args.pr,
             sarif_output=args.sarif,
             repo_root=args.repo_root,
             trusted_local_source=bool(args.repo_root),
         )
+        if args.action_summary:
+            write_action_summary(flow.state)
 
 
 if __name__ == "__main__":

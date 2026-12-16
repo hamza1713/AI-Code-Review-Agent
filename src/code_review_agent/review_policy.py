@@ -2,6 +2,7 @@
 
 import re
 
+from code_review_agent.config import verifier_enabled
 from code_review_agent.diff_parser import DiffParser
 from code_review_agent.models import InlineComment, ReviewAPIResponse
 
@@ -129,7 +130,7 @@ def apply_finding_policy(
             consensus = finding.evidence_provenance.get("consensus")
             if consensus == "ADVERSARIAL_DIVERGENCE":
                 reasons.append("REFUTED_BY_VERIFIER")
-            elif consensus == "UNVERIFIED":
+            elif consensus != "CONSENSUS_AGREED" or not verifier_enabled():
                 reasons.append("UNVERIFIED_MODEL_FINDING")
         if not response.analysis_complete:
             reasons.append("INCOMPLETE_ANALYSIS")

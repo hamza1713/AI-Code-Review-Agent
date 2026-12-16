@@ -83,6 +83,7 @@ export function useReviewRunner() {
         clearStage();
         if (message) throw new Error(message);
       };
+      if (job.result_expired) finished('This review result expired. Submit the review again.');
       if (job.status === 'COMPLETED') { finished(null); return job.result as ReviewAPIResponse; }
       if (job.status === 'FAILED' || job.status === 'RECONCILIATION_REQUIRED') finished(job.last_error || 'The review failed. Please try again.');
       if (job.status === 'CANCELLED') finished(job.last_error || 'The review was cancelled.');
